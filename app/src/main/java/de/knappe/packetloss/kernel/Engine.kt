@@ -39,6 +39,9 @@ data class TodayBranch(val path: LearningPath, val tasks: List<TodayTask>, val o
 
 enum class StreakResult { PENDING, ALREADY, COUNTED }
 
+/** Hinweis „Für heute hast du genug Neues“ vor einer Lektion: [newToday] heute neu gelernt, [due] Wiederholungen fällig. */
+data class BudgetHint(val sid: String, val i: Int, val newToday: Int, val due: Int)
+
 class Engine(
     content: Content,
     private val store: LearningStore,
@@ -54,6 +57,14 @@ class Engine(
     var mem: Map<String, MemState> = emptyMap()
         private set
     var enabledAddons: Set<String> = emptySet()
+        private set
+
+    /** Tagesbudget und Demo-Modus, pro Gerät */
+    var device: DeviceSettings = DeviceSettings()
+        private set
+
+    /** Offener Budget-Hinweis vor einer Lektion */
+    var prompt: BudgetHint? = null
         private set
 
     /** „Jetzt“ – wird beim Zurückkehren in die App aktualisiert */
@@ -92,6 +103,7 @@ class Engine(
         else { state = freshState(now, zone()); store.saveState(state) }
         events = s.events
         enabledAddons = s.addons.toSet()
+        device = s.device
         pathsCache = null
         replay()
     }
@@ -184,6 +196,7 @@ class Engine(
 
     fun reset() {
         session = null
+        prompt = null
         store.clearProgress()
         coursesPath = emptyList()
         now = clock()
@@ -302,16 +315,45 @@ class Engine(
     /** Einstufung gilt für den Abschnitt mit Kurs-Einstufung. */
     fun placeResult(sid: String, i: Int): String? = if (C.placement[sid] != null) state.place?.getOrNull(i) else null
 
-    /** „Eine Lektion pro Tag“: Im Abschnitt wurde heute schon eine Lektion zum ersten Mal abgeschlossen,
-     *  und diese ist noch offen. Üben bereits gelernter Lektionen bleibt jederzeit möglich. */
-    fun lockedToday(sid: String, i: Int): Boolean {
-        if (lessonLearned(sid, i) || placeResult(sid, i) == "known") return false
-        val firstDay = linkedMapOf<Int, Int>()
-        for (e in events) {
-            if (e.kind == EventKind.LESSON && e.section == sid) firstDay[e.lesson] = minOf(firstDay[e.lesson] ?: Int.MAX_VALUE, e.day)
+    // MARK: Tagesbudget für neue Atome (statt „eine Lektion pro Abschnitt und Tag“)
+
+    fun setBudget(n: Int) { if (n > 0) { device = device.copy(budget = n); store.saveDevice(device); emit() } }
+    fun setDemo(on: Boolean) { device = device.copy(demo = on); store.saveDevice(device); emit() }
+
+    /** Verschiedene Atome, deren erstes `grade` überhaupt auf heute fällt. `known` und `seed` zählen nicht. */
+    val newToday: Int
+        get() {
+            val first = HashMap<String, Int>()
+            for (e in events) if (e.kind == EventKind.GRADE) first[e.atomId] = minOf(first[e.atomId] ?: Int.MAX_VALUE, e.day)
+            val d = day
+            return first.values.count { it == d }
         }
-        return day in firstDay.values
+
+    /** Atome der quiz-Schritte einer Lektion, die noch keinen Lernstand haben */
+    fun newAtomsOf(sid: String, i: Int): List<String> = lessonAtoms(sid, i).distinct().filter { mem[it] == null }
+
+    /** Hinweis statt Sperre: nur bei noch nicht gelernten Lektionen, nie im Demo-Modus, nie bei der ersten neuen Lektion des Tages. */
+    fun budgetHint(sid: String, i: Int): BudgetHint? {
+        if (device.demo || lessonLearned(sid, i)) return null
+        val n = newToday
+        if (n == 0 || n + newAtomsOf(sid, i).size <= device.budget) return null
+        return BudgetHint(sid, i, n, dueAtoms().size)
     }
+
+    /** Lektion starten, vorher das Tagesbudget prüfen. Überschreitet sie es, kommt der Hinweis ([prompt]). */
+    fun tryStartLesson(sid: String, lesson: Int? = null) {
+        val s = C.sections[sid]
+        val idx = lessonIndexFor(sid, lesson)
+        val h = if (s != null && s.isPlayable(idx)) budgetHint(sid, idx) else null
+        if (h != null) { prompt = h; emit() } else startSection(SessionKind.LESSON, sid, idx)
+    }
+
+    /** „Trotzdem weiter“ */
+    fun confirmPrompt() { val h = prompt ?: return; prompt = null; startSection(SessionKind.LESSON, h.sid, h.i) }
+    /** „Wiederholen“ */
+    fun reviewFromPrompt() { prompt = null; startSession(SessionKind.REVIEW) }
+    /** „Später“ */
+    fun dismissPrompt() { prompt = null; emit() }
 
     /** Nächste offene Lektion eines Abschnitts. */
     fun nextLesson(sid: String): Int? {
@@ -386,13 +428,13 @@ class Engine(
                 }
             }
             for (a in due) if (C.pathOfAtom(a) == P.id) open += TodayTask(true, atom = a)
-            // nächste Lektion aktiver Abschnitte, frühestens am Tag nach der vorherigen
+            // nächste Lektion aktiver Abschnitte; immer startbar, beim Budget mit Notiz (Hinweis beim Start)
             for (sid in P.sections) {
                 if (state.courses[sid] != "active" || C.pathsOf(sid).firstOrNull()?.id != P.id) continue
                 val i = nextLesson(sid) ?: continue
                 when {
-                    lockedToday(sid, i) -> locked += TodayTask(false, sec = sid, i = i, locked = true, note = "ab morgen frei")
-                    C.section(sid).isPlayable(i) -> open += TodayTask(false, sec = sid, i = i)
+                    C.section(sid).isPlayable(i) ->
+                        open += TodayTask(false, sec = sid, i = i, note = if (budgetHint(sid, i) != null) "Tagesbudget erreicht" else null)
                     else -> locked += TodayTask(false, sec = sid, i = i, locked = true, note = "im prototyp noch nicht gebaut")
                 }
             }
@@ -412,16 +454,23 @@ class Engine(
         startSession(kind, topic = section, lesson = lesson)
     }
 
-    /** Lektion: `topic` ist der Abschnitt, ohne `lesson` die nächste spielbare (sonst die erste spielbare zum Üben). */
+    /** Lektion zu einem Abschnitt: [lesson], sonst die nächste spielbare, sonst die erste spielbare zum Üben. */
+    fun lessonIndexFor(sid: String, lesson: Int?): Int {
+        val s = C.sections[sid]
+        val next = nextLesson(sid)
+        val nextPlayable = if (next != null && s != null && s.isPlayable(next)) next else null
+        return lesson ?: nextPlayable ?: s?.firstPlayable ?: 0
+    }
+
+    /** Startet ohne Budget-Prüfung (dafür [tryStartLesson]). Lektionen ohne Inhalt starten nicht. */
     fun startSession(kind: SessionKind, topic: String? = null, pathId: String? = null, lesson: Int? = null, rng: () -> Double = { Math.random() }) {
         var lessonIndex = 0
+        prompt = null
         if (kind == SessionKind.LESSON) {
             val sid = topic ?: "bigo"
             val s = C.sections[sid]
-            val next = nextLesson(sid)
-            val nextPlayable = if (next != null && s != null && s.isPlayable(next)) next else null
-            lessonIndex = lesson ?: nextPlayable ?: s?.firstPlayable ?: 0
-            if (s == null || !s.isPlayable(lessonIndex) || lockedToday(sid, lessonIndex)) { emit(); return }
+            lessonIndex = lessonIndexFor(sid, lesson)
+            if (s == null || !s.isPlayable(lessonIndex)) { emit(); return }
         }
         session = SessionModel(this, kind, if (kind == SessionKind.LESSON) (topic ?: "bigo") else topic, pathId, lessonIndex, rng)
         emit()
@@ -443,6 +492,7 @@ class Engine(
     /** Ersetzt den Lernstand durch eine Sicherung. */
     fun restore(b: Backup) {
         session = null
+        prompt = null
         coursesPath = emptyList()
         store.replaceAll(b.state, b.events, b.addons)
         now = clock()

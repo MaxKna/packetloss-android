@@ -193,8 +193,28 @@ private fun strArray(l: List<String>) = buildJsonArray { l.forEach { add(JsonPri
 
 // MARK: Speicher
 
+/** Einstellungen pro Gerät (wie die Add-on-Auswahl): nicht im AppState und nicht in der Sicherung. */
+data class DeviceSettings(
+    /** Tagesbudget für neue Atome */
+    val budget: Int = DEFAULT_BUDGET,
+    /** Demo-Modus: kein Tagesbudget */
+    val demo: Boolean = false,
+) {
+    companion object {
+        const val DEFAULT_BUDGET = 12
+        val BUDGETS = listOf(6, 12, 20, 30)
+    }
+}
+
+private fun parseDevice(v: JsonElement?): DeviceSettings {
+    val o = v as? JsonObject ?: return DeviceSettings()
+    return DeviceSettings(o["budget"].i(DeviceSettings.DEFAULT_BUDGET).takeIf { it > 0 } ?: DeviceSettings.DEFAULT_BUDGET, o["demo"].b())
+}
+
+private fun deviceToJson(d: DeviceSettings) = buildJsonObject { put("budget", d.budget); put("demo", d.demo) }
+
 /** Gelesener Stand. `state` fehlt beim allerersten Start und nach dem Zurücksetzen. */
-data class Stored(val state: AppState?, val events: List<ReviewEvent>, val addons: List<String>)
+data class Stored(val state: AppState?, val events: List<ReviewEvent>, val addons: List<String>, val device: DeviceSettings = DeviceSettings())
 
 /** Ablage des Lernstands (für Tests austauschbar). */
 interface LearningStore {
@@ -204,7 +224,9 @@ interface LearningStore {
     fun appendEvent(e: ReviewEvent)
     /** Pro Gerät eingeschaltete Add-ons */
     fun saveAddons(addons: List<String>)
-    /** Zurücksetzen: Ereignisse und Zustand weg, Add-ons bleiben */
+    /** Einstellungen dieses Geräts (Tagesbudget, Demo-Modus) */
+    fun saveDevice(d: DeviceSettings)
+    /** Zurücksetzen: Ereignisse und Zustand weg, Add-ons und Geräte-Einstellungen bleiben */
     fun clearProgress()
     /** Ersetzt alles durch eine Sicherung */
     fun replaceAll(state: AppState, events: List<ReviewEvent>, addons: List<String>)
@@ -215,12 +237,15 @@ class MemoryStore : LearningStore {
     var stateJson: String? = null
     val eventLines = mutableListOf<String>()
     var addonsJson: String? = null
+    var deviceJson: String? = null
 
     override fun load(now: Instant, zone: ZoneId) = Stored(
         state = stateJson?.let { parseState(storeJson.parseToJsonElement(it), now, zone) },
         events = eventLines.mapNotNull { runCatching { parseEvent(storeJson.parseToJsonElement(it)) }.getOrNull() },
         addons = addonsJson?.let { storeJson.parseToJsonElement(it).strs(emptyList()) } ?: emptyList(),
+        device = parseDevice(deviceJson?.let { storeJson.parseToJsonElement(it) }),
     )
+    override fun saveDevice(d: DeviceSettings) { deviceJson = deviceToJson(d).toString() }
     override fun saveState(state: AppState) { stateJson = stateToJson(state).toString() }
     override fun appendEvent(e: ReviewEvent) { eventLines += eventToJson(e).toString() }
     override fun saveAddons(addons: List<String>) { addonsJson = strArray(addons).toString() }
@@ -234,13 +259,15 @@ class MemoryStore : LearningStore {
  * Lernstand als Dateien im App-Speicher:
  * - `events.jsonl`: ein Ereignis pro Zeile, wird nur angehängt (und mit fsync geschrieben).
  *   Eine abgebrochene letzte Zeile wird beim Lesen übersprungen.
- * - `state.json`: `{"schema":1,"state":{…},"addons":[…]}`, atomar über eine temporäre Datei und rename.
+ * - `state.json`: `{"schema":1,"state":{…},"addons":[…],"device":{"budget":12,"demo":false}}`,
+ *   atomar über eine temporäre Datei und rename. `addons` und `device` gelten nur für dieses Gerät.
  */
 class FileStore(private val dir: File) : LearningStore {
     private val stateFile = File(dir, "state.json")
     private val eventsFile = File(dir, "events.jsonl")
 
     private var addons: List<String> = emptyList()
+    private var device = DeviceSettings()
     private var state: AppState? = null
 
     init { dir.mkdirs() }
@@ -253,12 +280,13 @@ class FileStore(private val dir: File) : LearningStore {
         }
         state = root?.get("state")?.takeIf { it !is JsonNull }?.let { parseState(it, now, zone) }
         addons = root?.get("addons").strs(emptyList())
+        device = parseDevice(root?.get("device"))
         val events = if (eventsFile.exists()) {
             eventsFile.readLines().mapNotNull { line ->
                 if (line.isBlank()) null else runCatching { parseEvent(storeJson.parseToJsonElement(line)) }.getOrNull()
             }
         } else emptyList()
-        return Stored(state?.deepCopy(), events, addons)
+        return Stored(state?.deepCopy(), events, addons, device)
     }
 
     private fun writeRoot() {
@@ -266,6 +294,7 @@ class FileStore(private val dir: File) : LearningStore {
             put("schema", SCHEMA)
             state?.let { put("state", stateToJson(it)) }
             put("addons", strArray(addons))
+            put("device", deviceToJson(device))
         }
         atomicWrite(stateFile, root.toString())
     }
@@ -285,6 +314,8 @@ class FileStore(private val dir: File) : LearningStore {
     }
 
     override fun saveAddons(addons: List<String>) { this.addons = addons.toList(); writeRoot() }
+
+    override fun saveDevice(d: DeviceSettings) { device = d; writeRoot() }
 
     override fun clearProgress() {
         state = null

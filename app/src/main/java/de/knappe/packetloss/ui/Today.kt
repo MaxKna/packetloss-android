@@ -50,6 +50,7 @@ fun TodayView() {
             GitGraph()
         }
         Running()
+        Text(if (E.device.demo) "Neu heute ${E.newToday} · demo" else "Neu heute ${E.newToday}/${E.device.budget}", style = mono(11.5f, color = p.muted))
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(buildAnnotatedString {
                 withStyle(SpanStyle(color = p.faint)) { append("demo · simulierter ") }
@@ -189,7 +190,7 @@ private fun RowView(r: GRow, ri: Int, B: List<TodayBranch>, openTotal: Int, allD
         val s = C.section(t.sec ?: "")
         val L = s.lessons.getOrNull(t.i ?: 0)
         return "${Fmt.pad((t.i ?: 0) + 1)} · ${L?.t ?: "In Arbeit"}" to
-            (if (t.locked) "lektion · ${t.note ?: ""}" else "lektion · ${s.name.lowercase()} · ${L?.min ?: 0} min")
+            (if (t.locked || t.note != null) "lektion · ${t.note ?: ""}" else "lektion · ${s.name.lowercase()} · ${L?.min ?: 0} min")
     }
     when (r) {
         GRow.Start -> line(
@@ -222,7 +223,7 @@ private fun RowView(r: GRow, ri: Int, B: List<TodayBranch>, openTotal: Int, allD
                     dim = t.done, faint = t.locked)
             } else {
                 line(AnnotatedString(title), meta, AnnotatedString(if (ri == firstOpen) "weiter →" else "→", SpanStyle(color = c))) {
-                    if (!t.review) E.startSection(SessionKind.LESSON, t.sec ?: "bigo", t.i)
+                    if (!t.review) E.tryStartLesson(t.sec ?: "bigo", t.i)
                     else E.startSession(SessionKind.REVIEW, pathId = b.path.id)
                 }
             }

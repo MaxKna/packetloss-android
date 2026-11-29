@@ -113,11 +113,11 @@ class SessionTest {
         assertTrue(E.events.isEmpty())
     }
 
-    @Test fun gesperrteLektionStartetNicht() {
+    @Test fun naechsteLektionStartetAmSelbenTag() {
         val E = TestEngine(compose(source(basic()))).E
         E.completeLesson("a", 0)
         E.startSession(SessionKind.LESSON, topic = "a", lesson = 1)
-        assertNull(E.session)
+        assertEquals(1, E.session!!.lessonIndex)
     }
 
     @Test fun unbekannteSchritteWerdenUebersprungen() {

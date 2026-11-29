@@ -11,7 +11,11 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.text.font.FontWeight
+import de.knappe.packetloss.kernel.BudgetHint
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -109,6 +113,7 @@ private fun Shell() {
             else -> E.setTab(Tab.TODAY)
         }
     }
+    E.prompt?.let { h -> BudgetDialog(h) }
     Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.displayCutout)) {
         if (S != null) {
             key(S) { SessionScreen(S) }
@@ -126,4 +131,27 @@ private fun Shell() {
             }
         }
     }
+}
+
+/** Hinweis statt Sperre, wenn eine neue Lektion das Tagesbudget überschreitet */
+@Composable
+private fun BudgetDialog(h: BudgetHint) {
+    val E = useE()
+    val p = pal
+    AlertDialog(
+        onDismissRequest = { E.dismissPrompt() },
+        containerColor = p.surface,
+        title = { Text("Für heute hast du genug Neues", style = sans(18f, FontWeight.SemiBold, p.ink)) },
+        text = {
+            Text("Du hast heute schon ${h.newToday} neue Konzepte gelernt. Morgen sitzt Neues besser." +
+                (if (h.due > 0) " Erst ${h.due} Wiederholungen?" else ""), style = sans(14f, color = p.ink2))
+        },
+        confirmButton = {
+            Column(horizontalAlignment = Alignment.End) {
+                TextButton({ E.confirmPrompt() }) { Text("Trotzdem weiter", style = sans(15f, FontWeight.SemiBold, p.accent)) }
+                if (h.due > 0) TextButton({ E.reviewFromPrompt() }) { Text("Wiederholen", style = sans(15f, FontWeight.SemiBold, p.ink)) }
+                TextButton({ E.dismissPrompt() }) { Text("Später", style = sans(15f, color = p.muted)) }
+            }
+        },
+    )
 }

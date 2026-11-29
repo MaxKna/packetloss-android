@@ -1,6 +1,8 @@
 package de.knappe.packetloss
 
 import de.knappe.packetloss.kernel.BackupError
+import de.knappe.packetloss.kernel.BudgetHint
+import de.knappe.packetloss.kernel.DeviceSettings
 import de.knappe.packetloss.kernel.Engine
 import de.knappe.packetloss.kernel.EventKind
 import de.knappe.packetloss.kernel.FileStore
@@ -146,20 +148,137 @@ class EngineTest {
 
     // MARK: Lektionen
 
-    @Test fun eineLektionProTag() {
+    @Test fun keineSperreMehrNachDerErstenLektion() {
         val E = TestEngine(C0()).E
         assertEquals(0, E.nextLesson("a"))
-        assertFalse(E.lockedToday("a", 0))
         E.completeLesson("a", 0)
         assertTrue(E.lessonLearned("a", 0))
         assertEquals(1, E.nextLesson("a"))
-        assertTrue(E.lockedToday("a", 1))
-        // Üben einer gelernten Lektion bleibt möglich
-        assertFalse(E.lockedToday("a", 0))
-        // Nochmal üben an einem späteren Tag zählt nicht als neuer erster Abschluss
+        // am selben Tag gleich weiter: keine Sperre, kein Hinweis
+        E.tryStartLesson("a", 1)
+        assertNotNull(E.session)
+        assertNull(E.prompt)
+    }
+
+    // MARK: Tagesbudget
+
+    /** Pfad algo mit Abschnitt a: 8 Lektionen, Lektion i fragt a{i+1} ab; Lektion 7 fragt 5 Atome ab */
+    private fun budgetContent(): de.knappe.packetloss.kernel.Content {
+        val files = source(SrcSpec(
+            id = "core", paths = listOf(PathSpec("algo", listOf("a"))), sections = listOf(SecSpec("a", lessons = 8)),
+            atoms = mapOf("a" to (1..12).map { "a$it" }),
+        ))
+        files["core/a.json"].obj()["lessons"].list()[7].obj()["steps"].list()[1] = obj("type" to "quiz", "atoms" to arr("a8", "a9", "a10", "a11", "a12"))
+        return compose(files)
+    }
+
+    @Test fun budgetErsteLektionNieHinweis() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        assertEquals(0, E.newToday)
+        assertNull(E.budgetHint("a", 7)) // 5 neue, aber heute noch nichts gelernt
+        E.tryStartLesson("a", 7)
+        assertNotNull(E.session)
+    }
+
+    @Test fun budgetHinweisSobaldNeuPlusLektionUeberBudget() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        for (k in 1..5) E.grade("a$k", true, false, 0, false)
+        assertEquals(5, E.newToday)
+        assertNull(E.budgetHint("a", 5)) // 5 + 1 = 6, nicht über dem Budget
+        E.grade("a6", false, false, 0, false)
+        assertEquals(6, E.newToday)
+        val h = E.budgetHint("a", 6)
+        assertEquals(BudgetHint("a", 6, 6, 0), h)
+        E.tryStartLesson("a", 6)
+        assertNull(E.session)
+        assertEquals(h, E.prompt)
+        E.dismissPrompt()
+        assertNull(E.prompt)
+        // „Trotzdem weiter“
+        E.tryStartLesson("a", 6)
+        E.confirmPrompt()
+        assertNotNull(E.session)
+        assertEquals(6, E.session!!.lessonIndex)
+        assertNull(E.prompt)
+        // Todo auf „Heute“: startbar mit Notiz
+        E.endSession()
+        E.state.courses["a"] = "active"
+        val t = E.todayPlan()[0].tasks.first { !it.review && !it.done }
+        assertFalse(t.locked)
+        assertEquals("Tagesbudget erreicht", t.note)
+    }
+
+    @Test fun budgetUebenGelernterLektionenOhneHinweis() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        for (k in 1..7) E.grade("a$k", true, false, 0, false)
+        assertTrue(E.lessonLearned("a", 0))
+        assertNull(E.budgetHint("a", 0))
+        assertNotNull(E.budgetHint("a", 7))
+    }
+
+    @Test fun budgetKnownZaehltNicht() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        for (k in 1..7) E.enterKnown("a$k")
+        assertEquals(0, E.newToday)
+        assertNull(E.budgetHint("a", 7))
+        // gestern zum ersten Mal Bewertetes zählt heute nicht
+        E.grade("a9", true, false, 0, false)
+        assertEquals(1, E.newToday)
         E.advanceDay()
-        E.completeLesson("a", 0)
-        assertFalse(E.lockedToday("a", 1))
+        E.grade("a9", true, false, 1, false)
+        assertEquals(0, E.newToday)
+    }
+
+    @Test fun budgetWiederholungenImHinweis() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        E.grade("a12", false, false, 0, false)
+        E.advanceDay()
+        for (k in 1..6) E.grade("a$k", true, false, 0, false)
+        val h = E.budgetHint("a", 6)!!
+        assertEquals(1, h.due)
+        E.tryStartLesson("a", 6)
+        E.reviewFromPrompt()
+        assertEquals(SessionKind.REVIEW, E.session!!.kind)
+    }
+
+    @Test fun demoModusNieHinweis() {
+        val E = TestEngine(budgetContent()).E
+        E.setBudget(6)
+        for (k in 1..6) E.grade("a$k", true, false, 0, false)
+        assertNotNull(E.budgetHint("a", 7))
+        E.setDemo(true)
+        assertNull(E.budgetHint("a", 7))
+        E.state.courses["a"] = "active"
+        assertNull(E.todayPlan()[0].tasks.first { !it.review && !it.done }.note)
+        E.tryStartLesson("a", 7)
+        assertNotNull(E.session)
+    }
+
+    @Test fun budgetWertAenderbarUndProGeraet() {
+        val C = budgetContent()
+        val t = TestEngine(C)
+        assertEquals(12, t.E.device.budget)
+        for (k in 1..6) t.E.grade("a$k", true, false, 0, false)
+        assertNull(t.E.budgetHint("a", 7)) // 6 + 5 = 11 ≤ 12
+        t.E.setBudget(6)
+        assertNotNull(t.E.budgetHint("a", 7))
+        t.E.setBudget(30); t.E.setDemo(true)
+        // überlebt Neustart und Zurücksetzen, steht nicht in der Sicherung
+        val E2 = Engine(C, t.store, { t.now }, { ZONE })
+        assertEquals(DeviceSettings(30, true), E2.device)
+        E2.reset()
+        assertEquals(DeviceSettings(30, true), E2.device)
+        assertFalse(E2.backupJson("0.4.0").contains("budget"))
+        val dir = Files.createTempDirectory("pl").toFile()
+        try {
+            Engine(C, FileStore(dir), { t.now }, { ZONE }).setBudget(20)
+            assertEquals(20, Engine(C, FileStore(dir), { t.now }, { ZONE }).device.budget)
+        } finally { dir.deleteRecursively() }
     }
 
     @Test fun lektionGelerntWennAlleAtomeImGedaechtnis() {
@@ -253,12 +372,12 @@ class EngineTest {
         assertFalse(algo.tasks.first { it.sec == "b" }.locked)
     }
 
-    @Test fun gesperrteLektionAbMorgenFrei() {
+    @Test fun naechsteLektionImmerStartbar() {
         val E = TestEngine(C0()).E
         E.state.courses["a"] = "active"
         E.completeLesson("a", 0)
         val t = E.todayPlan()[0].tasks
-        assertEquals(listOf(listOf<Any?>(true, false, null), listOf<Any?>(false, true, "ab morgen frei")),
+        assertEquals(listOf(listOf<Any?>(true, false, null), listOf<Any?>(false, false, null)),
             t.map { listOf(it.done, it.locked, it.note) })
     }
 

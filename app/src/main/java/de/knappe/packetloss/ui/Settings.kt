@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import de.knappe.packetloss.BuildConfig
 import de.knappe.packetloss.kernel.Backup
 import de.knappe.packetloss.kernel.BackupError
+import de.knappe.packetloss.kernel.DeviceSettings
 import de.knappe.packetloss.kernel.Engine
 import de.knappe.packetloss.kernel.Fmt
 import de.knappe.packetloss.kernel.brandTint
@@ -87,6 +88,7 @@ fun SettingsView() {
                 }
             }
         }
+        LearnSection()
         AddonSection()
         ContentSection()
         BackupSection()
@@ -100,6 +102,40 @@ fun SettingsView() {
         }
     }
     if (confirmReset) ResetDialog { confirmReset = false }
+}
+
+/** Lernen: Tagesbudget für neue Konzepte und Demo-Modus, pro Gerät */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun LearnSection() {
+    val E = useE()
+    val p = pal
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Label2("lernen")
+        Text("Neue Konzepte pro Tag", style = sans(15f, FontWeight.SemiBold, p.ink))
+        Note("Ist das Budget erreicht, fragt die App vor einer neuen Lektion nach. Weiterlernen geht trotzdem. Wiederholungen zählen nicht mit.")
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            for (n in DeviceSettings.BUDGETS) {
+                val on = E.device.budget == n
+                val shape = RoundedCornerShape(8.dp)
+                Text("$n", style = mono(13f, color = if (on) p.bg else p.ink),
+                    modifier = Modifier.background(if (on) p.ink else p.surface, shape).border(1.dp, if (on) p.ink else p.line2, shape)
+                        .clickable(role = Role.RadioButton) { E.setBudget(n) }.padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+        }
+        Card(Modifier.clickable(role = Role.Switch) { E.setDemo(!E.device.demo) }) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("Demo-Modus", style = sans(15f, FontWeight.SemiBold, p.ink))
+                    Text("Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.", style = sans(13f, color = p.ink2))
+                }
+                Switch(E.device.demo, { E.setDemo(it) }, colors = SwitchDefaults.colors(
+                    checkedTrackColor = p.accent, checkedThumbColor = Color.White, checkedBorderColor = p.accent,
+                    uncheckedTrackColor = p.line2, uncheckedThumbColor = Color.White, uncheckedBorderColor = p.line2,
+                ))
+            }
+        }
+    }
 }
 
 /** Add-ons: Branchen- oder Firmenwissen, das bestehende Lernpfade ergänzt. Pro Gerät eingeschaltet. */

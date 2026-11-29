@@ -265,7 +265,7 @@ private fun SectionDetail(sid: String, key: String) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("lektionen · eine pro tag")
+            Label2("lektionen")
             if (s.allReal) LessonRail(sid, c, openRow) { openRow = it }
             else Note("${s.lessons.size} Lektionen werden gerade erstellt.")
         }
@@ -301,10 +301,9 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
             else "Alle Lektionen erledigt. Die Konzepte sind in der Wiederholung.", p.ink,
         )
         when {
-            next != null && playable && E.lockedToday(sid, next) -> Text("ab morgen frei · eine lektion pro tag", style = mono(12f, color = p.muted))
-            next != null && playable -> Btn("Lektion ${Fmt.pad(next + 1)} starten →", { E.startSession(SessionKind.LESSON, topic = sid, lesson = next) },
+            next != null && playable -> Btn("Lektion ${Fmt.pad(next + 1)} starten →", { E.tryStartLesson(sid, next) },
                 s = BtnStyle.Tinted(c), small = true, full = false)
-            f != null -> Btn("Lektion ${Fmt.pad(f + 1)} nochmal üben →", { E.startSession(SessionKind.LESSON, topic = sid, lesson = f) },
+            f != null -> Btn("Lektion ${Fmt.pad(f + 1)} nochmal üben →", { E.tryStartLesson(sid, f) },
                 s = BtnStyle.Outline, small = true, full = false)
         }
         if (hasPlacement) {
@@ -331,7 +330,7 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Btn("Von vorn beginnen", { E.startSection(SessionKind.LESSON, sid) }, s = if (pl != null) BtnStyle.Outline else BtnStyle.Tinted(c))
+            Btn("Von vorn beginnen", { E.tryStartLesson(sid) }, s = if (pl != null) BtnStyle.Outline else BtnStyle.Tinted(c))
             Note("Startet direkt mit Lektion ${Fmt.pad(f + 1)}. Ohne Vorwissen der beste Weg.")
         }
         return
@@ -403,15 +402,13 @@ private fun LessonDetail(sid: String, i: Int, ns: NodeState, L: Lesson, color: C
     val p = pal
     @Composable fun status(t: String) = Text(t, style = mono(12f, color = p.muted))
     if (L.k.isNotEmpty()) Text(L.k, style = sans(14f, color = p.ink2))
-    if (E.lockedToday(sid, i) && ns == NodeState.CURRENT) {
-        status("status: ab morgen frei · eine lektion pro tag")
-    } else if (E.C.section(sid).isPlayable(i) && ns != NodeState.LOCKED) {
+    if (E.C.section(sid).isPlayable(i) && ns != NodeState.LOCKED) {
         val known = E.placeResult(sid, i) == "known"
         val learned = E.lessonLearned(sid, i)
         status(if (known) "status: laut einstufung bekannt" else if (learned) "status: erledigt" else "status: bereit")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Btn((if (known) "Trotzdem ansehen" else if (learned) "Nochmal üben" else "Starten") + " →",
-                { E.startSection(SessionKind.LESSON, sid, i) }, s = BtnStyle.Tinted(color), small = true, full = false)
+                { E.tryStartLesson(sid, i) }, s = BtnStyle.Tinted(color), small = true, full = false)
             if (E.C.placement[sid] != null && E.state.place == null && !learned) {
                 MonoLink("erst einstufen · 3 min", { E.startSection(SessionKind.PLACEMENT, sid) })
             }
