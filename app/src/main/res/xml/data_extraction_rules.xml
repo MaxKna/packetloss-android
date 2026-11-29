@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lernstand (files/learning) darf in die Android-Sicherung und beim Gerätewechsel mit -->
+<data-extraction-rules>
+    <cloud-backup>
+        <include domain="file" path="learning/" />
+    </cloud-backup>
+    <device-transfer>
+        <include domain="file" path="learning/" />
+    </device-transfer>
+</data-extraction-rules>

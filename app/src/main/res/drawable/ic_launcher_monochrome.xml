@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App-Icon aus Branding/icon-*.svg (packetloss-app): drei Pakete und das verlorene als gestrichelter Ring -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <group android:pivotX="512" android:pivotY="512" android:scaleX="0.74" android:scaleY="0.74">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M134,512 a84,84 0 1,0 168,0 a84,84 0 1,0 -168,0 Z M330,512 a84,84 0 1,0 168,0 a84,84 0 1,0 -168,0 Z M722,512 a84,84 0 1,0 168,0 a84,84 0 1,0 -168,0 Z" />
+        <path android:strokeColor="#FFFFFFFF" android:strokeWidth="30" android:pathData="M587.99,446.60 A69,69 0 0,1 632.01,446.60 M655.63,460.24 A69,69 0 0,1 677.64,498.36 M677.64,525.64 A69,69 0 0,1 655.63,563.76 M632.01,577.40 A69,69 0 0,1 587.99,577.40 M564.37,563.76 A69,69 0 0,1 542.36,525.64 M542.36,498.36 A69,69 0 0,1 564.37,460.24" />
+    </group>
+</vector>

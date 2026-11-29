@@ -1,0 +1,16 @@
+# Gradle und Android Studio
+.gradle/
+build/
+/local.properties
+.idea/
+*.iml
+.kotlin/
+captures/
+.DS_Store
+*.apk
+*.aab
+
+# Private Inhalte: nur das Beispielpaket gehört ins Repo
+/content-sources/
+/app/src/main/assets/content/*
+!/app/src/main/assets/content/sample/
