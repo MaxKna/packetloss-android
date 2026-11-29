@@ -320,13 +320,16 @@ class Engine(
     fun setBudget(n: Int) { if (n > 0) { device = device.copy(budget = n); store.saveDevice(device); emit() } }
     fun setDemo(on: Boolean) { device = device.copy(demo = on); store.saveDevice(device); emit() }
 
-    /** Verschiedene Atome, deren erstes `grade` überhaupt auf heute fällt. `known` und `seed` zählen nicht. */
+    /** Verschiedene Atome, deren allererstes Ereignis (grade, known oder seed; nach Tag, dann Zeit) ein `grade` von heute ist.
+     *  Per Einstufung (`known`) oder `seed` eingetragene Atome zählen also auch bei ihrer ersten Bewertung nicht als neu. */
     val newToday: Int
         get() {
-            val first = HashMap<String, Int>()
-            for (e in events) if (e.kind == EventKind.GRADE) first[e.atomId] = minOf(first[e.atomId] ?: Int.MAX_VALUE, e.day)
+            val first = HashMap<String, ReviewEvent>()
+            events.withIndex().filter { it.value.kind != EventKind.LESSON }
+                .sortedWith(compareBy<IndexedValue<ReviewEvent>> { it.value.day }.thenBy { it.value.atMillis }.thenBy { it.index })
+                .forEach { (_, e) -> first.putIfAbsent(e.atomId, e) }
             val d = day
-            return first.values.count { it == d }
+            return first.values.count { it.kind == EventKind.GRADE && it.day == d }
         }
 
     /** Atome der quiz-Schritte einer Lektion, die noch keinen Lernstand haben */

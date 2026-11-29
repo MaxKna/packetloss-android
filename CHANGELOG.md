@@ -7,7 +7,7 @@ Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den
 ## [Unveröffentlicht]
 
 ### Geändert
-- Tagesbudget für neue Atome statt „eine Lektion pro Abschnitt und Tag“: keine Sperre „ab morgen frei“ mehr. Überschreitet eine neue Lektion das Budget (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen), kommt vorher der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ und „Später“. Auf Heute steht „Neu heute n/Budget“, betroffene Einträge tragen die Notiz „Tagesbudget erreicht“. `known` zählt nicht als neu.
+- Tagesbudget für neue Atome statt „eine Lektion pro Abschnitt und Tag“: keine Sperre „ab morgen frei“ mehr. Überschreitet eine neue Lektion das Budget (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen), kommt vorher der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ und „Später“. Auf Heute steht „Neu heute n/Budget“, betroffene Einträge tragen die Notiz „Tagesbudget erreicht“. Als neu zählt ein Atom nur, wenn sein allererstes Ereignis ein `grade` von heute ist; per Einstufung eingetragene Atome zählen nie. Lektionen bleiben in der Kursansicht der Reihe nach.
 
 ### Hinzugefügt
 - Demo-Modus (Einstellungen → Lernen): unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.

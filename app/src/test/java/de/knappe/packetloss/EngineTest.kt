@@ -225,6 +225,12 @@ class EngineTest {
         for (k in 1..7) E.enterKnown("a$k")
         assertEquals(0, E.newToday)
         assertNull(E.budgetHint("a", 7))
+        // per Einstufung eingetragen: auch die erste Bewertung zählt nicht als neu (heute wie an späteren Tagen)
+        E.grade("a1", true, false, 0, false)
+        assertEquals(0, E.newToday)
+        E.advanceDay()
+        E.grade("a2", true, false, 0, false)
+        assertEquals(0, E.newToday)
         // gestern zum ersten Mal Bewertetes zählt heute nicht
         E.grade("a9", true, false, 0, false)
         assertEquals(1, E.newToday)
@@ -370,6 +376,16 @@ class EngineTest {
         val algo = plan[0]
         assertEquals(1, algo.tasks.count { it.done })
         assertFalse(algo.tasks.first { it.sec == "b" }.locked)
+    }
+
+    @Test fun kursansichtBleibtDerReiheNach() {
+        val E = TestEngine(C0()).E
+        E.state.courses["a"] = "active"
+        E.completeLesson("a", 0)
+        // keine Tagessperre, aber nur die nächste offene Lektion ist dran; gelernte zum Üben
+        assertEquals("[DONE, CURRENT]", E.nodeStates("a").toString())
+        assertEquals(1, E.nextLesson("a"))
+        assertNull(E.budgetHint("a", 1))
     }
 
     @Test fun naechsteLektionImmerStartbar() {
