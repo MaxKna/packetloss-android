@@ -27,6 +27,7 @@ fun finishCards(S: SessionModel) {
 private fun Step.name() = when (this) {
     is Step.Check -> "check"; Step.Offer -> "offer"; is Step.CardSearch -> "cardSearch"; is Step.Doubling -> "doubling"
     is Step.Name -> "name"; is Step.Topology -> "topology"; is Step.Predict -> "predict"; is Step.Q -> "q"; is Step.Cp -> "cp"
+    is Step.Sort -> "sort"; is Step.Match -> "match"; is Step.Subnet -> "subnet"; is Step.Trace -> "trace"
 }
 
 class SessionTest {

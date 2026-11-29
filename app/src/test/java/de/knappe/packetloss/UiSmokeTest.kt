@@ -87,7 +87,7 @@ class UiSmokeTest {
                 when (st) {
                     is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
                     is Step.Doubling -> S.doubleN()
-                    is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer, st.p) } }
+                    is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) } }
                     is Step.Q, is Step.Predict, is Step.Check -> S.select(S.question(st)!!.answerIndex!!)
                     else -> Unit
                 }
@@ -130,7 +130,8 @@ class UiSmokeTest {
                     when (st) {
                         is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
                         is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
-                        is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer, st.p) } }
+                        is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace -> solve05(S)
+                        is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) } }
                         is Step.Q, is Step.Predict, is Step.Check, is Step.Cp -> {
                             val q = S.question(st)!!
                             S.select((q.answerIndex!! + if (guard % 3 == 0) 1 else 0) % q.choices.size)
@@ -165,5 +166,54 @@ class UiSmokeTest {
         }
         rule.waitForIdle()
         rule.onNodeWithText("wiederholung ·", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun neueSchritteUeberDieBedienung() {
+        val spec = basic().apply { minApp = "0.5.0" }
+        val files = source(spec)
+        val steps = files["core/a.json"].obj()["lessons"].list()[0].obj()["steps"].list()
+        steps.clear(); steps.addAll(steps05())
+        val E = Engine(compose(files), MemoryStore(), { local(2026, 11, 29, 9) }, { ZONE })
+        mount(E)
+        rule.runOnIdle { E.startSection(SessionKind.LESSON, "a", 0) }
+        rule.waitForIdle()
+        val S = E.session!!
+        // sort: erst falsch prüfen (Hinweis), dann lösen
+        rule.onNodeWithText("entdecken · reihenfolge").assertIsDisplayed()
+        click("Prüfen")
+        rule.onNodeWithText("noch nicht an der richtigen Stelle", substring = true).performScrollTo().assertIsDisplayed()
+        click(S.sortOrder.let { o -> mapOf("s1" to "SYN", "s2" to "SYN-ACK", "s3" to "ACK")[o[1]]!! })
+        rule.onNodeWithContentDescription("nach oben").performScrollTo().performClick(); rule.waitForIdle()
+        rule.runOnIdle { solve05(S) }
+        rule.onNodeWithText("Erst danach fließen Daten.").performScrollTo().assertIsDisplayed()
+        click("Weiter")
+        // match über die Bedienung
+        rule.onNodeWithText("entdecken · zuordnen").performScrollTo().assertIsDisplayed()
+        for ((l, r) in listOf("https" to "443", "DNS" to "53", "ssh" to "22")) { click(l); click(r) }
+        click("Prüfen")
+        assertTrue(S.matchDone)
+        rule.onNodeWithText("Ports sagen", substring = true).performScrollTo().assertIsDisplayed()
+        click("Weiter")
+        // subnet: zweimal größer → /26
+        rule.onNodeWithText("192.168.10.0/24").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("255.255.255.0").performScrollTo().assertIsDisplayed()
+        repeat(2) { rule.onNodeWithContentDescription("Präfix größer").performScrollTo().performClick(); rule.waitForIdle() }
+        rule.onNodeWithText("192.168.10.0/26").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("255.255.255.192").performScrollTo().assertIsDisplayed()
+        click("Prüfen")
+        assertTrue(S.exploreReady)
+        click("Weiter")
+        // trace: zwei Stationen, Frage, Ende
+        rule.onNodeWithText("station 1/4").performScrollTo().assertIsDisplayed()
+        click("Nächster Schritt"); click("Nächster Schritt")
+        rule.onNodeWithText("Wohin als Nächstes?").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("PC").performScrollTo().performClick(); rule.waitForIdle()
+        rule.onNodeWithText("Versuch es noch einmal", substring = true).performScrollTo().assertIsDisplayed()
+        rule.onNodeWithContentDescription("Internet").performScrollTo().performClick(); rule.waitForIdle()
+        click("Nächster Schritt")
+        rule.onNodeWithText("Auf dem Rückweg dieselbe Strecke.").performScrollTo().assertIsDisplayed()
+        click("Weiter")
+        assertTrue(S.atEnd)
+        rule.onNodeWithText("lektion abgeschlossen").assertIsDisplayed()
     }
 }

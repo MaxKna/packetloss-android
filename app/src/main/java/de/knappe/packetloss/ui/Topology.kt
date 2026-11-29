@@ -18,7 +18,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.animation.core.animateOffsetAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.offset
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import de.knappe.packetloss.kernel.TopoNode
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
@@ -39,7 +45,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import de.knappe.packetloss.kernel.LessonStep
 import de.knappe.packetloss.kernel.SessionModel
-import de.knappe.packetloss.kernel.TopoAsk
+import de.knappe.packetloss.kernel.StepAsk
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -59,7 +65,6 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
     val seenN = withInfo.count { it.id in S.tapped }
     val answered = S.askPick != null
     val focus = node(S.focusNode)
-    val tm = rememberTextMeasurer()
 
     Tag2("entdecken · netzplan", color)
     step.title?.let { H2(it) }
@@ -68,6 +73,59 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
         Text(if (asking) "frage" else "tippe die geräte an", style = mono(12f, color = p.muted), modifier = Modifier.weight(1f))
         Text("$seenN/$need erkundet", style = mono(12f, color = p.muted))
     }
+    NetPlan(step, color, enabled = { !answered }, onTap = { S.tapNode(it, step) }) { n ->
+        val isFocus = S.focusNode == n.id
+        val seen = n.id in S.tapped
+        val isAnswer = answered && step.ask?.answer == n.id
+        val wrongPick = answered && S.askPick == n.id && !isAnswer
+        NodeLook(
+            ring = when {
+                isAnswer -> p.ok
+                wrongPick -> p.bad
+                isFocus -> color
+                seen -> p.line2
+                n.info != null -> color.copy(alpha = 0.5f)
+                else -> p.line
+            },
+            thick = isFocus || isAnswer || wrongPick,
+            bg = if (isAnswer) p.okSoft else if (wrongPick) p.badSoft else p.bg,
+            selected = isFocus,
+            state = when { isAnswer -> "richtige Antwort"; wrongPick -> "deine Antwort, falsch"; seen -> "erkundet"; else -> "" },
+        )
+    }
+    if (step.ask != null && asking) AskPanel(S, step.ask, { id -> node(id)?.label ?: id }, color)
+    else if (focus?.info != null) {
+        InfoPanel {
+            DeviceGlyph(focus.kind, Modifier.size(54.dp, 36.dp), accent = color)
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(focus.label, style = sans(15f, FontWeight.SemiBold, p.ink))
+                Text(inline(focus.info), style = sans(14f, color = p.ink2))
+            }
+        }
+    }
+}
+
+/** Aussehen eines Knotens im Netzplan */
+data class NodeLook(val ring: Color, val thick: Boolean, val bg: Color, val selected: Boolean = false, val state: String = "")
+
+/**
+ * Netzplan wie bei `topology`: Verbindungen, Geräte zum Antippen. Gemeinsam für `topology` und `trace`.
+ * [highlight] hebt eine Verbindung hervor, [packetAt] zeigt das Paket als Punkt an einem Knoten (springt animiert mit).
+ */
+@Composable
+fun NetPlan(
+    step: LessonStep,
+    color: Color,
+    enabled: (TopoNode) -> Boolean,
+    onTap: (String) -> Unit,
+    highlight: Pair<String, String>? = null,
+    packetAt: String? = null,
+    look: (TopoNode) -> NodeLook,
+) {
+    val p = pal
+    val nodes = step.nodes ?: emptyList()
+    fun node(id: String?) = nodes.firstOrNull { it.id == id }
+    val tm = rememberTextMeasurer()
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().height(HEIGHT.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape)) {
         val w = maxWidth.value
@@ -80,7 +138,8 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
                 val pa = pt(a.x, a.y) * u
                 val pb = pt(b.x, b.y) * u
                 val vpn = l.style == "vpn"
-                drawLine(if (vpn) color else p.line2, pa, pb, (if (vpn) 2.5f else 1.6f) * u, StrokeCap.Round,
+                val hot = highlight != null && setOf(l.a, l.b) == setOf(highlight.first, highlight.second)
+                drawLine(if (vpn || hot) color else p.line2, pa, pb, (if (hot) 3.5f else if (vpn) 2.5f else 1.6f) * u, StrokeCap.Round,
                     if (l.style == "wifi") PathEffect.dashPathEffect(floatArrayOf(4 * u, 4 * u)) else null)
                 l.label?.let { label ->
                     val mid = Offset((pa.x + pb.x) / 2, (pa.y + pb.y) / 2)
@@ -93,32 +152,20 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
         }
         Layout(content = {
             for (n in nodes) {
-                val isFocus = S.focusNode == n.id
-                val seen = n.id in S.tapped
-                val isAnswer = answered && step.ask?.answer == n.id
-                val wrongPick = answered && S.askPick == n.id && !isAnswer
-                val ring = when {
-                    isAnswer -> p.ok
-                    wrongPick -> p.bad
-                    isFocus -> color
-                    seen -> p.line2
-                    n.info != null -> color.copy(alpha = 0.5f)
-                    else -> p.line
-                }
-                val thick = isFocus || isAnswer || wrongPick
+                val lk = look(n)
                 val gShape = RoundedCornerShape(8.dp)
                 Column(
-                    Modifier.clickable(enabled = !answered, role = Role.Button) { S.tapNode(n.id, step) }
+                    Modifier.clickable(enabled = enabled(n), role = Role.Button) { onTap(n.id) }
                         .semantics {
                             contentDescription = n.label
-                            selected = isFocus
-                            stateDescription = when { isAnswer -> "richtige Antwort"; wrongPick -> "deine Antwort, falsch"; seen -> "erkundet"; else -> "" }
+                            selected = lk.selected
+                            stateDescription = lk.state
                         },
                     horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     DeviceGlyph(n.kind, Modifier.size(54.dp, 38.dp)
-                        .background(if (isAnswer) p.okSoft else if (wrongPick) p.badSoft else p.bg, gShape)
-                        .border(if (thick) 2.dp else 1.dp, ring, gShape).padding(4.dp), accent = color)
+                        .background(lk.bg, gShape)
+                        .border(if (lk.thick) 2.dp else 1.dp, lk.ring, gShape).padding(4.dp), accent = color)
                     Text(n.label, style = mono(9.5f, FontWeight.Medium, p.ink2, lh = 1.2f), maxLines = 1,
                         modifier = Modifier.background(p.surface, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
                 }
@@ -134,26 +181,23 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
                 }
             }
         }
-    }
-    if (step.ask != null && asking) AskPanel(S, step.ask, { id -> node(id)?.label ?: id }, color)
-    else if (focus?.info != null) {
-        InfoPanel {
-            DeviceGlyph(focus.kind, Modifier.size(54.dp, 36.dp), accent = color)
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(focus.label, style = sans(15f, FontWeight.SemiBold, p.ink))
-                Text(inline(focus.info), style = sans(14f, color = p.ink2))
-            }
+        node(packetAt)?.let { n ->
+            // Paket-Punkt rechts oben am Gerät
+            val target = pt(n.x, n.y) + Offset(27f, -19f)
+            val pos by animateOffsetAsState(target, tween(450), label = "paket")
+            Box(Modifier.offset { androidx.compose.ui.unit.IntOffset(((pos.x - 7) * density).roundToInt(), ((pos.y - 7) * density).roundToInt()) }.size(14.dp).background(color, RoundedCornerShape(50))
+                .border(2.dp, p.surface, RoundedCornerShape(50)).semantics { contentDescription = "Paket bei ${n.label}" })
         }
     }
 }
 
 @Composable
-private fun InfoPanel(bg: Color = pal.sunk, content: @Composable () -> Unit) {
+fun InfoPanel(bg: Color = pal.sunk, content: @Composable () -> Unit) {
     Row(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(10.dp)).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 }
 
 @Composable
-private fun AskPanel(S: SessionModel, ask: TopoAsk, label: (String) -> String, color: Color) {
+private fun AskPanel(S: SessionModel, ask: StepAsk, label: (String) -> String, color: Color) {
     LocalTick.current
     val p = pal
     val pick = S.askPick
@@ -161,7 +205,7 @@ private fun AskPanel(S: SessionModel, ask: TopoAsk, label: (String) -> String, c
         val ok = pick == ask.answer
         InfoPanel(if (ok) p.okSoft else p.badSoft) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (ok) "✓ richtig" else "✗ nicht ganz · gemeint ist ${label(ask.answer)}", style = mono(13f, FontWeight.SemiBold, if (ok) p.ok else p.bad))
+                Text(if (ok) "✓ richtig" else "✗ nicht ganz · gemeint ist ${label(ask.answer ?: "")}", style = mono(13f, FontWeight.SemiBold, if (ok) p.ok else p.bad))
                 ask.explain?.let { Text(inline(it), style = sans(14f, color = p.ink2)) }
             }
         }

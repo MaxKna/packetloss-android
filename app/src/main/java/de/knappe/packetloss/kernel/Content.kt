@@ -68,8 +68,24 @@ data class Atom(
     val qs: List<Question>,
 )
 
+/** Eintrag in `items`: bei `name` Symbol, Name und Beschreibung; bei `sort` ID und Text (in richtiger Reihenfolge). */
 @Serializable
-data class NameItem(val symbol: String, val name: String, val desc: String, val image: String? = null)
+data class StepItem(
+    val symbol: String? = null,
+    val name: String? = null,
+    val desc: String? = null,
+    val image: String? = null,
+    val id: String? = null,
+    val text: String? = null,
+)
+
+/** Paar bei `match`: links fest, rechts gemischt */
+@Serializable
+data class MatchPair(val id: String, val left: String, val right: String)
+
+/** Station bei `trace`: Knoten-ID, Text, optional eine Frage „wohin als Nächstes?“ */
+@Serializable
+data class TraceHop(val at: String, val text: String, val ask: StepAsk? = null)
 
 /** Gerät in einem Netzplan; x und y relativ (0…1) zur Zeichenfläche */
 @Serializable
@@ -79,9 +95,10 @@ data class TopoNode(val id: String, val kind: String, val label: String, val x: 
 @Serializable
 data class TopoLink(val a: String, val b: String, val label: String? = null, val style: String? = null)
 
-/** Frage zum Netzplan: das richtige Gerät antippen (wird nicht bewertet) */
+/** Frage in einem Erkunden-Schritt (wird nicht bewertet): bei `topology`/`trace` das richtige Gerät antippen (`answer`),
+ *  bei `subnet` das richtige Präfix einstellen (`prefix`). */
 @Serializable
-data class TopoAsk(val prompt: String, val answer: String, val explain: String? = null)
+data class StepAsk(val prompt: String, val answer: String? = null, val prefix: Int? = null, val explain: String? = null)
 
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 @Serializable
@@ -96,14 +113,23 @@ data class LessonStep(
     val sorted: Boolean? = null,
     val target: Int? = null,
     val start: Int? = null,
-    val items: List<NameItem>? = null,
+    val items: List<StepItem>? = null,
     val nodes: List<TopoNode>? = null,
     val links: List<TopoLink>? = null,
-    val ask: TopoAsk? = null,
+    val ask: StepAsk? = null,
     val minTaps: Int? = null,
+    /** Erklärung nach dem Lösen (sort, match, trace) */
+    val explain: String? = null,
+    val pairs: List<MatchPair>? = null,
+    /** subnet: IPv4-Adresse, Startpräfix und Bereich des Reglers */
+    val address: String? = null,
+    val prefix: Int? = null,
+    val min: Int? = null,
+    val max: Int? = null,
+    val hops: List<TraceHop>? = null,
 )
 
-val knownStepTypes = setOf("check", "explore.cardSearch", "explore.doubling", "predict", "name", "quiz", "topology")
+val knownStepTypes = setOf("check", "explore.cardSearch", "explore.doubling", "predict", "name", "quiz", "topology", "sort", "match", "subnet", "trace")
 
 @Serializable
 data class Lesson(
@@ -238,7 +264,14 @@ fun decodeManifest(text: String): Manifest = contentJson.decodeFromString(Manife
 fun decodePack(text: String, file: String): Pack {
     val p = contentJson.decodeFromString(Pack.serializer(), text)
     p.atoms.forEach { a -> a.variants.forEach { checkQuestion(it, "$file.${a.id}") } }
-    p.lessons?.forEach { l -> l.steps.forEach { s -> s.question?.let { checkQuestion(it, "$file.lessons") } } }
+    p.lessons?.forEach { l ->
+        l.steps.forEach { s ->
+            s.question?.let { checkQuestion(it, "$file.lessons") }
+            // Pflichtfelder, die früher das Schema erzwang
+            if (s.type == "name" && s.items?.any { it.symbol == null || it.name == null || it.desc == null } == true) throw DecodeError("$file: name ohne Felder")
+            if (s.type == "topology" && s.ask != null && s.ask.answer == null) throw DecodeError("$file: topology.ask ohne answer")
+        }
+    }
     p.placement?.forEach { checkQuestion(it, "$file.placement") }
     return p
 }

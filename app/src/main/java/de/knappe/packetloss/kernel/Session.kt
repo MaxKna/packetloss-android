@@ -28,12 +28,50 @@ sealed interface Step {
     data class Q(val atom: String, val v: Int, val review: Boolean, val retry: Boolean) : Step
     /** Kurs-Einstufung, Frage [i] */
     data class Cp(val i: Int) : Step
+    /** In die richtige Reihenfolge bringen (0.5) */
+    data class Sort(val p: LessonStep) : Step
+    /** Zuordnen (0.5) */
+    data class Match(val p: LessonStep) : Step
+    /** Subnetz-Rechner (0.5) */
+    data class Subnet(val p: LessonStep) : Step
+    /** Einem Paket folgen (0.5) */
+    data class Trace(val p: LessonStep) : Step
 
-    val isExploreOrPredict: Boolean get() = this is CardSearch || this is Doubling || this is Name || this is Predict || this is Topology
+    val isExploreOrPredict: Boolean
+        get() = this is CardSearch || this is Doubling || this is Name || this is Predict || this is Topology ||
+            this is Sort || this is Match || this is Subnet || this is Trace
     val isCheck: Boolean get() = this is Check
 }
 
 enum class Flip { HIGHER, LOWER, HIT }
+
+/** Gültigkeit der neuen Schritte (unvollständige werden übersprungen wie unbekannte Typen) */
+object StepCheck {
+    fun sortOk(p: LessonStep): Boolean {
+        val it = p.items ?: return false
+        return it.size >= 2 && it.all { x -> x.id != null && x.text != null } && it.map { x -> x.id }.toSet().size == it.size
+    }
+    fun matchOk(p: LessonStep): Boolean {
+        val ps = p.pairs ?: return false
+        return ps.size >= 2 && ps.map { it.id }.toSet().size == ps.size && ps.map { it.right }.toSet().size == ps.size
+    }
+    fun subnetOk(p: LessonStep): Boolean = p.address?.let { Subnet.parse(it) } != null
+    fun traceOk(p: LessonStep): Boolean {
+        val ids = (p.nodes ?: return false).map { it.id }.toSet()
+        val hops = p.hops ?: return false
+        return ids.isNotEmpty() && hops.isNotEmpty() && hops.all { it.at in ids }
+    }
+    /** Reglerbereich beim Subnetz: Standard 8…30, höchstens 30 */
+    fun subnetRange(p: LessonStep): IntRange {
+        val lo = (p.min ?: 8).coerceIn(1, 30)
+        val hi = (p.max ?: 30).coerceIn(lo, 30)
+        return lo..hi
+    }
+    /** Frage beim Subnetz nur, wenn ihr Präfix einstellbar ist */
+    fun subnetAsk(p: LessonStep): StepAsk? = p.ask?.takeIf { it.prefix != null && it.prefix in subnetRange(p) }
+    /** Frage an einem Hop nur, wenn der Knoten existiert */
+    fun hopAsk(p: LessonStep, h: TraceHop): StepAsk? = h.ask?.takeIf { a -> p.nodes?.any { it.id == a.answer } == true }
+}
 
 class SessionModel(
     val engine: Engine,
@@ -107,6 +145,47 @@ class SessionModel(
     var lastOpDouble = false
         private set
 
+    // sort: aktuelle Reihenfolge (IDs), gewählte Position, Ergebnis der letzten Prüfung
+    var sortOrder: List<String> = emptyList()
+        private set
+    var sortSel: Int? = null
+        private set
+    /** Positionen, die bei der letzten Prüfung falsch waren; null = seit der letzten Änderung nicht geprüft */
+    var sortWrong: Set<Int>? = null
+        private set
+    var sortDone = false
+        private set
+
+    // match: rechte Seite gemischt (Paar-IDs), gebildete Paare links-ID → rechts-Paar-ID
+    var matchRight: List<String> = emptyList()
+        private set
+    val matchLinks = linkedMapOf<String, String>()
+    var matchSel: String? = null
+        private set
+    /** Wie viele Paare bei der letzten Prüfung falsch waren (und gelöst wurden) */
+    var matchWrong: Int? = null
+        private set
+    var matchDone = false
+        private set
+
+    // subnet
+    var subnetPrefix = 24
+        private set
+    var subnetMoved = false
+        private set
+    /** Ergebnis der letzten Prüfung: null = noch nicht geprüft */
+    var subnetOk: Boolean? = null
+        private set
+
+    // trace
+    var traceHop = 0
+        private set
+    var traceSolved = false
+        private set
+    /** Zuletzt falsch angetippter Knoten bei einer Hop-Frage */
+    var traceWrong: String? = null
+        private set
+
     // Ergebnis
     var finished = false
         private set
@@ -141,6 +220,10 @@ class SessionModel(
                         "explore.doubling" -> out += Step.Doubling(st)
                         "name" -> out += Step.Name(st)
                         "topology" -> if (!st.nodes.isNullOrEmpty()) out += Step.Topology(st)
+                        "sort" -> if (StepCheck.sortOk(st)) out += Step.Sort(st)
+                        "match" -> if (StepCheck.matchOk(st)) out += Step.Match(st)
+                        "subnet" -> if (StepCheck.subnetOk(st)) out += Step.Subnet(st)
+                        "trace" -> if (StepCheck.traceOk(st)) out += Step.Trace(st)
                         "predict" -> if (st.question != null) out += Step.Predict(st.question)
                         "quiz" -> for (id in st.atoms ?: emptyList()) {
                             if ((C.atoms[id]?.qs?.size ?: 0) > 0) out += Step.Q(id, engine.variantFor(id), review = false, retry = false)
@@ -180,6 +263,13 @@ class SessionModel(
         return r
     }
 
+    /** Gemischt, aber nie schon in der richtigen Reihenfolge */
+    private fun <T> shuffledNotIdentity(a: List<T>): List<T> {
+        if (a.size < 2) return a
+        repeat(20) { val r = shuffled(a); if (r != a) return r }
+        return a.drop(1) + a.first()
+    }
+
     private fun randInt(lo: Int, hi: Int): Int = lo + floor(rng() * (hi - lo + 1)).toInt()
 
     fun initStep() {
@@ -203,6 +293,19 @@ class SessionModel(
             }
             is Step.Doubling -> { dn = (st.p.start ?: 15).toLong(); presses = 0; lastOpDouble = false }
             is Step.Topology -> { tapped.clear(); focusNode = null; askPick = null; askStarted = false }
+            is Step.Sort -> {
+                val ids = st.p.items!!.map { it.id!! }
+                sortOrder = shuffledNotIdentity(ids); sortSel = null; sortWrong = null; sortDone = false
+            }
+            is Step.Match -> {
+                matchRight = shuffledNotIdentity(st.p.pairs!!.map { it.id })
+                matchLinks.clear(); matchSel = null; matchWrong = null; matchDone = false
+            }
+            is Step.Subnet -> {
+                val r = StepCheck.subnetRange(st.p)
+                subnetPrefix = (st.p.prefix ?: 24).coerceIn(r.first, r.last); subnetMoved = false; subnetOk = null
+            }
+            is Step.Trace -> { traceHop = 0; traceSolved = false; traceWrong = null }
             else -> Unit
         }
     }
@@ -342,8 +445,110 @@ class SessionModel(
     fun doubleN() { dn = dn * 2 + 1; presses += 1; lastOpDouble = true; changed() }
     fun jumpMillion() { dn = (1L shl 20) - 1; presses += 1; lastOpDouble = false; changed() }
 
+    // MARK: sort
+
+    fun sortSelect(i: Int) { sortSel = if (sortSel == i) null else i; changed() }
+
+    /** Element an Position [i] um [delta] verschieben; die Auswahl wandert mit */
+    fun sortMove(i: Int, delta: Int) {
+        if (sortDone) return
+        val j = i + delta
+        if (i !in sortOrder.indices || j !in sortOrder.indices) return
+        val l = sortOrder.toMutableList()
+        val t = l[i]; l[i] = l[j]; l[j] = t
+        sortOrder = l; sortSel = j; sortWrong = null
+        changed()
+    }
+
+    fun sortCheck() {
+        val st = current as? Step.Sort ?: return
+        val right = st.p.items!!.map { it.id!! }
+        val wrong = sortOrder.indices.filter { sortOrder[it] != right[it] }.toSet()
+        sortWrong = wrong
+        if (wrong.isEmpty()) { sortDone = true; sortSel = null }
+        changed()
+    }
+
+    // MARK: match
+
+    /** Links antippen: gepaart → lösen, sonst auswählen */
+    fun matchTapLeft(id: String) {
+        if (matchDone) return
+        if (matchLinks.remove(id) != null) matchSel = null
+        else matchSel = if (matchSel == id) null else id
+        matchWrong = null
+        changed()
+    }
+
+    /** Rechts antippen: schon gepaart → lösen, sonst mit der Auswahl links paaren */
+    fun matchTapRight(pid: String) {
+        if (matchDone) return
+        val owner = matchLinks.entries.firstOrNull { it.value == pid }?.key
+        if (owner != null) matchLinks.remove(owner)
+        else matchSel?.let { matchLinks[it] = pid; matchSel = null }
+        matchWrong = null
+        changed()
+    }
+
+    val matchComplete: Boolean get() = (current as? Step.Match)?.p?.pairs?.all { it.id in matchLinks } == true
+
+    /** Prüfen: falsche Paare werden gelöst */
+    fun matchCheck() {
+        if (!matchComplete) return
+        val wrong = matchLinks.filter { (l, r) -> l != r }.keys
+        wrong.forEach { matchLinks.remove(it) }
+        matchWrong = wrong.size
+        if (wrong.isEmpty()) matchDone = true
+        changed()
+    }
+
+    // MARK: subnet
+
+    fun setPrefix(p: Int) {
+        val st = current as? Step.Subnet ?: return
+        val r = StepCheck.subnetRange(st.p)
+        val v = p.coerceIn(r.first, r.last)
+        if (subnetOk == true && StepCheck.subnetAsk(st.p) != null) return // gelöst: fest
+        if (v != subnetPrefix) subnetMoved = true
+        subnetPrefix = v; subnetOk = null
+        changed()
+    }
+
+    fun subnetCheck() {
+        val st = current as? Step.Subnet ?: return
+        val ask = StepCheck.subnetAsk(st.p) ?: return
+        subnetOk = subnetPrefix == ask.prefix
+        changed()
+    }
+
+    // MARK: trace
+
+    private fun traceAsk(p: LessonStep): StepAsk? = p.hops!!.getOrNull(traceHop)?.let { StepCheck.hopAsk(p, it) }
+
+    /** Darf zum nächsten Hop (bzw. ist am Ende fertig)? */
+    fun traceCanGo(p: LessonStep): Boolean = traceAsk(p) == null || traceSolved
+
+    fun traceTap(id: String, p: LessonStep) {
+        val a = traceAsk(p) ?: return
+        if (traceSolved) return
+        if (id == a.answer) { traceSolved = true; traceWrong = null } else traceWrong = id
+        changed()
+    }
+
+    fun traceNext(p: LessonStep) {
+        if (!traceCanGo(p) || traceHop >= p.hops!!.size - 1) return
+        traceHop += 1; traceSolved = false; traceWrong = null
+        changed()
+    }
+
+    fun traceDone(p: LessonStep): Boolean = traceHop == p.hops!!.size - 1 && traceCanGo(p)
+
     val exploreReady: Boolean
         get() = when (val c = current) {
+            is Step.Sort -> sortDone
+            is Step.Match -> matchDone
+            is Step.Subnet -> if (StepCheck.subnetAsk(c.p) != null) subnetOk == true else subnetMoved
+            is Step.Trace -> traceDone(c.p)
             is Step.CardSearch -> found
             is Step.Doubling -> presses > 0
             is Step.Topology -> topologyExplored(c.p) && (c.p.ask == null || askPick != null)

@@ -128,7 +128,7 @@ fun source(spec: SrcSpec): MutableMap<String, Any?> {
     return files
 }
 
-fun compose(vararg srcs: Map<String, Any?>, appVersion: String = "0.4.0"): Content {
+fun compose(vararg srcs: Map<String, Any?>, appVersion: String = "0.5.0"): Content {
     val files = linkedMapOf<String, Any?>()
     srcs.forEach { files.putAll(it) }
     val ids = files.keys.map { it.substringBefore('/') }.distinct()
@@ -156,3 +156,63 @@ class TestEngine(content: Content, start: Instant = local(2026, 11, 2, 9, 0)) {
 
 /** Wurzel des Repos (vom Gradle-Test gesetzt) */
 val repoRoot: File = File(System.getProperty("packetloss.root") ?: "..")
+
+/** Löst einen der 0.5-Schritte über die Session-Aktionen (für Durchspiel-Tests) */
+fun solve05(S: de.knappe.packetloss.kernel.SessionModel) {
+    when (val st = S.current) {
+        is de.knappe.packetloss.kernel.Step.Sort -> {
+            val right = st.p.items!!.map { it.id!! }
+            for (target in right.indices) {
+                var i = S.sortOrder.indexOf(right[target])
+                while (i > target) { S.sortMove(i, -1); i-- }
+            }
+            S.sortCheck()
+        }
+        is de.knappe.packetloss.kernel.Step.Match -> {
+            for (x in st.p.pairs!!) { S.matchTapLeft(x.id); S.matchTapRight(x.id) }
+            S.matchCheck()
+        }
+        is de.knappe.packetloss.kernel.Step.Subnet -> {
+            val ask = de.knappe.packetloss.kernel.StepCheck.subnetAsk(st.p)
+            val r = de.knappe.packetloss.kernel.StepCheck.subnetRange(st.p)
+            if (ask != null) { S.setPrefix(ask.prefix!!); S.subnetCheck() }
+            else S.setPrefix(if (S.subnetPrefix < r.last) S.subnetPrefix + 1 else S.subnetPrefix - 1)
+        }
+        is de.knappe.packetloss.kernel.Step.Trace -> {
+            while (true) {
+                val hop = st.p.hops!![S.traceHop]
+                de.knappe.packetloss.kernel.StepCheck.hopAsk(st.p, hop)?.let { S.traceTap(it.answer!!, st.p) }
+                if (S.traceDone(st.p)) break
+                S.traceNext(st.p)
+            }
+        }
+        else -> Unit
+    }
+}
+
+/** Lektion mit allen vier 0.5-Schritten als JSON-Schritte */
+fun steps05(): MutableList<Any?> = arr(
+    obj("type" to "sort", "title" to "Der Verbindungsaufbau", "lead" to "Bring die Schritte in die richtige Reihenfolge.",
+        "items" to arr(obj("id" to "s1", "text" to "SYN"), obj("id" to "s2", "text" to "SYN-ACK"), obj("id" to "s3", "text" to "ACK")),
+        "explain" to "Erst danach fließen Daten."),
+    obj("type" to "match", "title" to "Welcher Dienst, welcher Port?",
+        "pairs" to arr(obj("id" to "p1", "left" to "https", "right" to "443"), obj("id" to "p2", "left" to "DNS", "right" to "53"),
+            obj("id" to "p3", "left" to "ssh", "right" to "22")),
+        "explain" to "Ports sagen, welches Programm gemeint ist."),
+    obj("type" to "subnet", "title" to "Die Maske verschieben", "address" to "192.168.10.0", "prefix" to 24, "min" to 16, "max" to 30,
+        "ask" to obj("prompt" to "Genau 62 Geräte?", "prefix" to 26, "explain" to "/26 hat 64 Adressen.")),
+    obj("type" to "trace", "title" to "Ein Paket ins Internet",
+        "nodes" to arr(
+            obj("id" to "pc", "kind" to "pc", "label" to "PC", "x" to 0.1, "y" to 0.8),
+            obj("id" to "switch", "kind" to "switch", "label" to "Switch", "x" to 0.4, "y" to 0.6),
+            obj("id" to "router", "kind" to "router", "label" to "Router", "x" to 0.6, "y" to 0.4),
+            obj("id" to "inet", "kind" to "internet", "label" to "Internet", "x" to 0.9, "y" to 0.1)),
+        "links" to arr(obj("a" to "pc", "b" to "switch"), obj("a" to "switch", "b" to "router"), obj("a" to "router", "b" to "inet")),
+        "hops" to arr(
+            obj("at" to "pc", "text" to "Der PC schickt das Paket an sein Gateway."),
+            obj("at" to "switch", "text" to "Der Switch leitet es weiter."),
+            obj("at" to "router", "text" to "Der Router tauscht die Absenderadresse (NAT).",
+                "ask" to obj("prompt" to "Wohin als Nächstes?", "answer" to "inet")),
+            obj("at" to "inet", "text" to "Angekommen.")),
+        "explain" to "Auf dem Rückweg dieselbe Strecke."),
+)

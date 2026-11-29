@@ -52,6 +52,7 @@ import de.knappe.packetloss.kernel.Question
 import de.knappe.packetloss.kernel.SessionKind
 import de.knappe.packetloss.kernel.SessionModel
 import de.knappe.packetloss.kernel.Step
+import de.knappe.packetloss.kernel.StepCheck
 import de.knappe.packetloss.kernel.StreakResult
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -102,6 +103,10 @@ private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
         is Step.Doubling -> ExploreView(S, st.p, color)
         is Step.Name -> ExploreView(S, st.p, color)
         is Step.Topology -> TopologyView(S, st.p, color)
+        is Step.Sort -> SortView(S, st.p, color)
+        is Step.Match -> MatchView(S, st.p, color)
+        is Step.Subnet -> SubnetView(S, st.p, color)
+        is Step.Trace -> TraceView(S, st.p, color)
         Step.Offer -> Offer(S)
         else -> QuestionBody(S, st, color)
     }
@@ -134,6 +139,25 @@ private fun FootView(S: SessionModel) {
     val E = useE()
     if (S.atEnd) { FootC { Btn("Zum Pfad", { E.endSession() }) }; return }
     when (val st = S.current!!) {
+        is Step.Sort -> FootC { if (S.sortDone) Btn("Weiter", { S.next() }) else Btn("Prüfen", { S.sortCheck() }) }
+        is Step.Match -> FootC {
+            if (S.matchDone) Btn("Weiter", { S.next() })
+            else Btn(if (S.matchComplete) "Prüfen" else "Erst alle zuordnen", { S.matchCheck() }, enabled = S.matchComplete)
+        }
+        is Step.Subnet -> FootC {
+            when {
+                S.exploreReady -> Btn("Weiter", { S.next() })
+                StepCheck.subnetAsk(st.p) != null -> Btn("Prüfen", { S.subnetCheck() })
+                else -> Btn("Erst den Regler bewegen", { }, enabled = false)
+            }
+        }
+        is Step.Trace -> FootC {
+            when {
+                S.traceDone(st.p) -> Btn("Weiter", { S.next() })
+                S.traceCanGo(st.p) -> Btn("Nächster Schritt", { S.traceNext(st.p) })
+                else -> Btn("Erst das Gerät antippen", { }, enabled = false)
+            }
+        }
         is Step.Topology, is Step.CardSearch, is Step.Doubling, is Step.Name -> {
             if (st is Step.Topology && st.p.ask != null && S.topologyExplored(st.p) && !S.askStarted) {
                 FootC { Btn("Zur Frage", { S.startAsk(st.p) }) }
@@ -446,11 +470,11 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
                     Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Box(Modifier.width(100.dp)) {
                             if (it.image != null) DeviceGlyph(it.image, Modifier.size(64.dp, 42.dp), accent = color)
-                            else Text(it.symbol, style = mono(18f, FontWeight.Medium, color), softWrap = false)
+                            else Text(it.symbol ?: "", style = mono(18f, FontWeight.Medium, color), softWrap = false)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(it.name, style = sans(15f, FontWeight.SemiBold, p.ink))
-                            Text(it.desc, style = sans(14f, color = p.muted))
+                            Text(it.name ?: "", style = sans(15f, FontWeight.SemiBold, p.ink))
+                            Text(it.desc ?: "", style = sans(14f, color = p.muted))
                         }
                     }
                     Hairline()
