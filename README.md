@@ -45,8 +45,9 @@ Wie in iOS und Web:
 - Richtig: S × 2,5. Falsch: S × 0,3, mindestens 1.
 - Neue Atome: richtig S = 2, nach „Entdecken überspringen“ S = 5, falsch S = 1. Einstufung „bekannt“: S = 7 (Stufe 3).
 - Bewertet wird nur der erste Versuch. Falsche Antworten kommen in derselben Session in einer anderen Variante wieder.
-- Eine neue Lektion pro Abschnitt und Tag; gelernte Lektionen lassen sich jederzeit üben.
 - Der Streak zählt, sobald keine Wiederholung mehr fällig ist.
+- **Tagesbudget für neue Atome** (statt „eine Lektion pro Abschnitt und Tag“, gleich in iOS und Web): Lektionen sind nie gesperrt, nur Lektionen ohne Inhalt bleiben zu. „Neu heute“ zählt die verschiedenen Atome, deren erstes `grade` auf den heutigen Tag fällt (`known` und `seed` zählen nicht). Würde eine noch nicht gelernte Lektion das Budget überschreiten (und heute ist schon etwas Neues dazugekommen), erscheint vor dem Start der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ (wenn fällige da sind) und „Später“. Auf Heute steht dann am Eintrag „Tagesbudget erreicht“; er bleibt antippbar. Üben gelernter Lektionen zeigt nie einen Hinweis. Budget unter Einstellungen → Lernen: 6, 12 (Standard), 20, 30. Anzeige auf Heute: „Neu heute n/Budget“.
+- **Demo-Modus** (Einstellungen → Lernen, Standard aus): kein Budget, nie ein Hinweis. Sonst ändert sich nichts.
 - **Neu gegenüber iOS/Web:** „Entdecken überspringen“ gibt es nur außerhalb von Basic. In Abschnitten mit `level` „Basic“ bietet weder die richtige Einstufungsfrage (`check`) noch das Angebot aus der Kurs-Einstufung (`offer`) das Überspringen an; dort laufen immer alle Schritte (der `offer`-Schritt entfällt ganz).
 
 ### Lernstand
@@ -54,7 +55,7 @@ Wie in iOS und Web:
 Im App-Speicher unter `files/learning/`:
 
 - `events.jsonl`: Event-Log (`grade`, `known`, `lesson`; `seed` wird gelesen, aber nie angelegt), ein Ereignis pro Zeile, wird nur angehängt und mit `fsync` geschrieben. Eine beim Absturz abgebrochene letzte Zeile wird beim Lesen übersprungen. Felder wie `ReviewEvent` (Schema 2).
-- `state.json`: `{"schema": 1, "state": {…}, "addons": […]}`, atomar über eine temporäre Datei und `rename`. `state` hat dieselben Felder wie in der Webversion; `addons` sind die auf diesem Gerät eingeschalteten Add-ons.
+- `state.json`: `{"schema": 1, "state": {…}, "addons": […], "device": {"budget": 12, "demo": false}}`, atomar über eine temporäre Datei und `rename`. `state` hat dieselben Felder wie in der Webversion; `addons` (eingeschaltete Add-ons) und `device` (Tagesbudget, Demo-Modus) gelten nur für dieses Gerät, gehen nicht in die Sicherungsdatei und bleiben beim Zurücksetzen erhalten.
 - Start ohne Beispieldaten: 0 XP, kein Streak, keine Abschnitte. Der Lernstand pro Atom wird beim Start aus dem Log berechnet.
 - Die Android-Sicherung (Auto Backup, Gerätewechsel) nimmt `files/learning/` mit.
 

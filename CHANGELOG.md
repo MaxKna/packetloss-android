@@ -6,6 +6,13 @@ Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den
 
 ## [Unveröffentlicht]
 
+### Geändert
+- Tagesbudget für neue Atome statt „eine Lektion pro Abschnitt und Tag“: keine Sperre „ab morgen frei“ mehr. Überschreitet eine neue Lektion das Budget (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen), kommt vorher der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ und „Später“. Auf Heute steht „Neu heute n/Budget“, betroffene Einträge tragen die Notiz „Tagesbudget erreicht“. `known` zählt nicht als neu.
+
+### Hinzugefügt
+- Demo-Modus (Einstellungen → Lernen): unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.
+- Tagesbudget und Demo-Modus werden pro Gerät gespeichert (`state.json`, Feld `device`), nicht in der Sicherungsdatei; deren Format bleibt unverändert.
+
 ## [0.4.0] – 2026-11-29
 
 Erste Android-Version (App-Version 0.1, nur lokal), Port der Webversion bzw. iOS-App 0.4.0.
