@@ -1,0 +1,158 @@
+package de.knappe.packetloss
+
+import de.knappe.packetloss.kernel.Content
+import de.knappe.packetloss.kernel.Engine
+import de.knappe.packetloss.kernel.MemoryStore
+import de.knappe.packetloss.kernel.ReadText
+import de.knappe.packetloss.kernel.readCandidates
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import java.io.File
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+
+// Testbausteine wie test/fixtures.ts im Web-Port. JSON als veränderbare Maps/Listen, damit Testfälle sie umbauen können.
+
+typealias Obj = MutableMap<String, Any?>
+
+@Suppress("UNCHECKED_CAST")
+fun Any?.obj(): Obj = this as Obj
+
+@Suppress("UNCHECKED_CAST")
+fun Any?.list(): MutableList<Any?> = this as MutableList<Any?>
+
+fun obj(vararg p: Pair<String, Any?>): Obj = linkedMapOf(*p)
+fun arr(vararg x: Any?): MutableList<Any?> = mutableListOf(*x)
+
+fun toJson(v: Any?): JsonElement = when (v) {
+    null -> JsonNull
+    is String -> JsonPrimitive(v)
+    is Number -> JsonPrimitive(v)
+    is Boolean -> JsonPrimitive(v)
+    is Map<*, *> -> JsonObject(v.entries.associate { (k, x) -> k as String to toJson(x) })
+    is List<*> -> JsonArray(v.map(::toJson))
+    else -> error("kein JSON: $v")
+}
+
+/** Quellen im Speicher: { "<id>/<datei>": json } */
+fun memReader(files: Map<String, Any?>): ReadText = { p ->
+    if (p !in files) throw IllegalStateException("fehlt: $p")
+    toJson(files[p]).toString()
+}
+
+/** Liest Quellen aus einem Ordner (wie assets/content) */
+fun fsReader(root: File): ReadText = { p -> File(root, p).readText() }
+
+fun q(id: String, correct: Int = 0, n: Int = 2): Obj = obj(
+    "id" to id, "kind" to "recall", "type" to "choice", "prompt" to "Frage $id",
+    "options" to (0 until n).map { i -> obj("id" to "o$i", "text" to "Antwort $i").also { if (i == correct) it["correct"] = true } }.toMutableList(),
+    "explain" to "weil",
+)
+
+fun atomJson(id: String, variants: Int = 2): Obj = obj(
+    "id" to id, "rev" to 1, "status" to "reviewed", "source" to "human", "concept" to "Ein Konzept mit genug Text.",
+    "title" to "Titel $id", "requires" to arr(), "variants" to (0 until variants).map { q(('a' + it).toString()) }.toMutableList(),
+)
+
+data class PathSpec(val id: String, val sections: List<String>, val color: String = "algo")
+/** Standard „Fortgeschritten“: dort ist „Entdecken überspringen“ erlaubt (in Basic nicht) */
+data class SecSpec(val id: String, val lessons: Int = 2, val prereq: List<String> = emptyList(), val level: String = "Fortgeschritten")
+data class AddonSpec(val id: String, val path: String, val sections: List<Pair<String, String?>>)
+
+data class SrcSpec(
+    val id: String,
+    var version: Int = 1,
+    var sample: Boolean = false,
+    var minApp: String? = null,
+    var paths: List<PathSpec>? = null,
+    var sections: List<SecSpec>,
+    /** Abschnitt → Atome; Lektion i fragt atoms[i] ab */
+    var atoms: Map<String, List<String>> = emptyMap(),
+    var addons: List<AddonSpec>? = null,
+    var code: Map<String, Map<String, String>>? = null,
+    var placement: Map<String, List<Int>>? = null,
+    var checkFirst: List<String> = emptyList(),
+)
+
+/** Baut Manifest und Pakete einer Quelle */
+fun source(spec: SrcSpec): MutableMap<String, Any?> {
+    val files = linkedMapOf<String, Any?>()
+    val manifest = obj("format" to 2, "id" to spec.id, "version" to spec.version)
+    if (spec.sample) manifest["sample"] = true
+    spec.minApp?.let { manifest["minApp"] = it }
+    spec.paths?.let { ps ->
+        manifest["paths"] = ps.map { p ->
+            obj("id" to p.id, "name" to "Pfad ${p.id}", "short" to p.id, "color" to p.color, "art" to "tree", "desc" to "d",
+                "sections" to p.sections.toMutableList<Any?>())
+        }.toMutableList()
+    }
+    manifest["sections"] = spec.sections.map { s ->
+        obj("id" to s.id, "name" to "Abschnitt ${s.id}", "sub" to "sub", "level" to s.level, "prereq" to s.prereq.toMutableList<Any?>(),
+            "art" to "row", "desc" to "d",
+            "lessons" to (0 until s.lessons).map { i -> obj("t" to "Lektion ${i + 1}", "k" to "entdecken", "min" to 5) }.toMutableList())
+    }.toMutableList()
+    manifest["packs"] = spec.sections.map { obj("section" to it.id, "file" to "${it.id}.json", "version" to 1) }.toMutableList()
+    spec.addons?.let { ads ->
+        manifest["addons"] = ads.map { a ->
+            obj("id" to a.id, "path" to a.path, "name" to "Add-on ${a.id}", "publisher" to "Firma", "desc" to "d",
+                "sections" to a.sections.map { (id, after) -> obj("id" to id).also { o -> after?.let { o["after"] = it } } }.toMutableList())
+        }.toMutableList()
+    }
+    spec.code?.let { manifest["code"] = it }
+    files["${spec.id}/manifest.json"] = manifest
+    for (s in spec.sections) {
+        val ids = spec.atoms[s.id] ?: emptyList()
+        val pack = obj(
+            "section" to s.id, "version" to 1,
+            "atoms" to ids.map { atomJson(it) }.toMutableList(),
+            "lessons" to (0 until s.lessons).map { i ->
+                val steps = arr()
+                if (s.id in spec.checkFirst && i == 0) {
+                    steps += obj("type" to "check", "question" to obj("type" to "choice", "prompt" to "schon?",
+                        "options" to arr(obj("id" to "a", "text" to "ja", "correct" to true), obj("id" to "b", "text" to "nein"))))
+                }
+                steps += obj("type" to "explore.cardSearch", "count" to 8, "target" to 37)
+                ids.getOrNull(i)?.let { steps += obj("type" to "quiz", "atoms" to arr(it)) }
+                obj("index" to i, "steps" to steps)
+            }.toMutableList(),
+        )
+        spec.placement?.get(s.id)?.let { pl ->
+            pack["placement"] = pl.mapIndexed { i, lesson -> q("p$i").also { it["lesson"] = lesson } }.toMutableList()
+        }
+        files["${spec.id}/${s.id}.json"] = pack
+    }
+    return files
+}
+
+fun compose(vararg srcs: Map<String, Any?>, appVersion: String = "0.4.0"): Content {
+    val files = linkedMapOf<String, Any?>()
+    srcs.forEach { files.putAll(it) }
+    val ids = files.keys.map { it.substringBefore('/') }.distinct()
+    return Content(readCandidates(memReader(files), ids, appVersion))
+}
+
+/** Einfacher Kurs: Pfad algo mit Abschnitten a (2 Lektionen, Atome a1,a2) und b (Atom b1) */
+fun basic() = SrcSpec(
+    id = "core",
+    paths = listOf(PathSpec("algo", listOf("a", "b"))),
+    sections = listOf(SecSpec("a"), SecSpec("b", lessons = 1)),
+    atoms = mapOf("a" to listOf("a1", "a2"), "b" to listOf("b1")),
+)
+
+val ZONE: ZoneId = ZoneId.of("Europe/Berlin")
+
+fun local(y: Int, mo: Int, d: Int, h: Int = 0, mi: Int = 0): Instant = LocalDateTime.of(y, mo, d, h, mi).atZone(ZONE).toInstant()
+
+/** Engine mit einstellbarer Uhr */
+class TestEngine(content: Content, start: Instant = local(2026, 11, 2, 9, 0)) {
+    var now: Instant = start
+    val store = MemoryStore()
+    val E = Engine(content, store, { now }, { ZONE })
+}
+
+/** Wurzel des Repos (vom Gradle-Test gesetzt) */
+val repoRoot: File = File(System.getProperty("packetloss.root") ?: "..")
