@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Tests und Debug-APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nur das Beispielpaket ist eingecheckt
+        run: |
+          X=$(git ls-files 'app/src/main/assets/content/*' content-sources | grep -v '^app/src/main/assets/content/sample/' || true)
+          if [ -n "$X" ]; then echo "::error::Private Inhalte gehören nicht ins Repo:"; echo "$X"; exit 1; fi
+          test "$(jq -r '.id + " " + (.sample|tostring)' app/src/main/assets/content/sample/manifest.json)" = "sample true"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Tests
+        run: ./gradlew testDebugUnitTest --console=plain
+      - name: Debug-APK
+        run: ./gradlew assembleDebug --console=plain
+      - name: APK enthält nur das Beispielpaket
+        run: |
+          L=$(unzip -l app/build/outputs/apk/debug/app-debug.apk 'assets/content/*' | awk '{print $4}' | grep '^assets/content/' | cut -d/ -f3 | sort -u | tr '\n' ' ')
+          echo "Inhalte im APK: $L"
+          test "$L" = "sample "
+          ls -la app/build/outputs/apk/debug/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: packetloss-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: test-reports
+          path: app/build/reports/tests/

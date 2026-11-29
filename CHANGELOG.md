@@ -1,0 +1,32 @@
+# Changelog
+
+Alle nennenswerten Änderungen an der Android-App. Format nach [Keep a Changelog](https://keepachangelog.com/de/1.1.0/), Versionen nach [SemVer](https://semver.org/lang/de/).
+
+Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den Inhalten für alle gilt: Android 0.4.0 stellt dasselbe dar wie iOS und Web 0.4.0. Reine Android-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
+
+## [Unveröffentlicht]
+
+## [0.4.0] – 2026-11-29
+
+Erste Android-Version (App-Version 0.1, nur lokal), Port der Webversion bzw. iOS-App 0.4.0.
+
+### Hinzugefügt
+- Tabs Heute (Git-Graph), Kurse (Lernpfade als Kacheln, Abschnitte, Lektions-Schiene), Gedächtnis (Aktivität, Vergessenskurve, Stufen) und Einstellungen.
+- Sessions mit allen Schritttypen: Einstufungsfrage, Angebot aus der Kurs-Einstufung, Karten suchen (gemischt und sortiert), Verdoppeln, Benennen, Netzplan mit Antippen und Frage, Vorhersage, Abfrage (Auswahl und Lückensatz), Kurs-Einstufung.
+- Scheduler und Regeln wie in iOS und Web: R = 0,9^(t/S), nur der erste Versuch zählt, Wiederholung in anderer Variante, eine Lektion pro Tag, Streak und Tagesziel.
+- Inhalte im Format 2 aus mehreren Quellen in den Assets, mit Add-ons (pro Gerät einschaltbar), Problemprüfung, Bereinigung der Voraussetzungen und `minApp`.
+- Lernstand als Event-Log (nur anhängen) plus AppState in Dateien, atomar geschrieben, versioniertes Ablageformat.
+- Export und Import als JSON-Datei über das Storage Access Framework, im selben Format wie die Webversion.
+- Debug: Tag vorspulen, Zurücksetzen.
+- Hell und dunkel nach System, IBM Plex, Geräte-Piktogramme und Illustrationen als Compose-Canvas, Adaptive Icon.
+- Zurück-Taste navigiert innerhalb der App.
+- `tools/sync-content.sh` für private Quellen aus `content-sources/`.
+- JVM-Tests für Inhalte, Scheduler, Engine, Session und Ablage, dazu ein Rauchtest der Oberfläche mit Robolectric; mit privaten Inhalten wird jede Lektion durchgespielt.
+- CI: Tests und Debug-APK mit dem Beispielpaket, APK als Artefakt.
+
+### Geändert
+- „Entdecken überspringen“ gibt es nur noch außerhalb von Basic: In Abschnitten mit `level` „Basic“ bieten weder die richtige Einstufungsfrage noch die Kurs-Einstufung das Überspringen an, alle Schritte laufen. Ab Fortgeschritten wie in iOS und Web.
+
+### Anders als in iOS
+- Start ohne Beispieldaten: 0 XP, kein Streak, keine fertigen Abschnitte.
+- Kein Inhalts-Download und kein iCloud-Sync.
