@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose) der Lern-App **Packet Loss**. Gegenstück zur iOS-App in [MaxKna/packetloss-app](https://github.com/MaxKna/packetloss-app) und zur Webversion in [MaxKna/packetloss-web](https://github.com/MaxKna/packetloss-web): dieselben Inhalte, derselbe Scheduler, dieselben Regeln.
 
-Version 0.1 der Android-App (versionName **0.4.0**, siehe [Versionen](#versionen)): **nur lokal**, ohne Sync und ohne Download.
+Aktueller Stand: versionName **0.5.0** (siehe [Versionen](#versionen)), **nur lokal**, ohne Sync und ohne Download.
 
 - Kotlin, Jetpack Compose (Material 3 nur als Unterbau, Optik nach `Theme.swift`: eigene Farben hell/dunkel, IBM Plex Sans und Mono).
 - minSdk 26, target/compileSdk 35, AGP 9.5, Kotlin 2.4, Gradle 9.9 (Wrapper im Repo), JDK 17 oder neuer zum Bauen (getestet mit 21).
@@ -36,6 +36,10 @@ AndroidX ist bewusst auf Stände festgelegt, die mit compileSdk 35 auskommen (Co
 | `tools/sync-content.sh` | private Quellen aus `content-sources/` in die Assets kopieren |
 
 Der Kernel (`kernel/`) hängt nicht von Android ab und wird als reiner JVM-Code getestet. Die Testfälle folgen denen des Web-Ports.
+
+### Schritttypen
+
+`check`, `predict`, `quiz` (Abfrage), `explore.cardSearch`, `explore.doubling`, `name`, `topology` und seit 0.5.0 die interaktiven Erkunden-Schritte `sort` (Reihenfolge), `match` (Zuordnen), `subnet` (Subnetz-Rechner) und `trace` (Paketweg im Netzplan), siehe `spec-schritttypen-0.5.md` bzw. `docs/inhaltsformat.md` im App-Repo. Sie werden nicht bewertet, sind erst nach dem Lösen „bereit“ und fallen ab Fortgeschritten beim Überspringen weg. Unbekannte oder unvollständige Schritte überspringt die App.
 
 ### Scheduler und Regeln
 
@@ -113,7 +117,7 @@ Ein Update mit neuer APK behält den Lernstand, solange dieselbe Signatur verwen
 
 ## Versionen
 
-`versionName` folgt der Versionsreihe von iOS und Web (0.4.0), weil `minApp` in den Inhalten dagegen geprüft wird: 0.4.0 kann alles darstellen, was iOS und Web 0.4.0 darstellen. `versionCode` zählt pro veröffentlichter APK hoch. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+`versionName` folgt der Versionsreihe von iOS und Web (derzeit 0.5.0), weil `minApp` in den Inhalten dagegen geprüft wird: 0.5.0 kann alles darstellen, was iOS und Web 0.5.0 darstellen. `versionCode` zählt pro veröffentlichter APK hoch. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 Später: Download mit sha256 und Ed25519-Signatur (wie `ContentUpdater.swift`), Sync über einen eigenen Dienst, Release-Signatur.
 

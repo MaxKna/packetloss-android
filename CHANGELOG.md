@@ -6,12 +6,23 @@ Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den
 
 ## [Unveröffentlicht]
 
-### Geändert
-- Tagesbudget für neue Atome statt „eine Lektion pro Abschnitt und Tag“: keine Sperre „ab morgen frei“ mehr. Überschreitet eine neue Lektion das Budget (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen), kommt vorher der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ und „Später“. Auf Heute steht „Neu heute n/Budget“, betroffene Einträge tragen die Notiz „Tagesbudget erreicht“. Als neu zählt ein Atom nur, wenn sein allererstes Ereignis ein `grade` von heute ist; per Einstufung eingetragene Atome zählen nie. Lektionen bleiben in der Kursansicht der Reihe nach.
+## [0.5.0] – 2026-11-29
 
 ### Hinzugefügt
+- Vier neue interaktive Lektionsschritte (Erkunden, nicht bewertet, fallen ab Fortgeschritten beim Überspringen weg):
+  - `sort`: Einträge antippen und mit Pfeilen in die richtige Reihenfolge bringen, „Prüfen“ markiert falsche Positionen.
+  - `match`: links und rechts antippen, um Paare zu bilden; „Prüfen“ löst falsche Paare.
+  - `subnet`: Subnetz-Rechner mit Regler und +/−, Maske, 32-Bit-Balken, Netz- und Broadcast-Adresse, erste und letzte Adresse, nutzbare Adressen; optional eine Frage nach dem richtigen Präfix.
+  - `trace`: einem Paket im Netzplan Station für Station folgen (Darstellung wie `topology`), mit Fragen „wohin als Nächstes?“ an einzelnen Stationen.
+- Unvollständige Schritte dieser Typen werden übersprungen wie unbekannte Typen.
+- Tests: Subnetz-Rechnung für /8 bis /30, Session-Verhalten der neuen Schritte, Rauchtest der Oberfläche.
 - Demo-Modus (Einstellungen → Lernen): unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.
 - Tagesbudget und Demo-Modus werden pro Gerät gespeichert (`state.json`, Feld `device`), nicht in der Sicherungsdatei; deren Format bleibt unverändert.
+
+### Geändert
+- versionName 0.5.0, versionCode 2. Inhalte, die die neuen Schritte nutzen, verlangen `minApp: "0.5.0"`.
+- `items` und `ask` in Schritten sind allgemeiner gefasst (für `sort` bzw. `subnet`); bei `name` und `topology` gelten die bisherigen Pflichtfelder weiter.
+- Tagesbudget für neue Atome statt „eine Lektion pro Abschnitt und Tag“: keine Sperre „ab morgen frei“ mehr. Überschreitet eine neue Lektion das Budget (Standard 12, einstellbar 6/12/20/30 unter Einstellungen → Lernen), kommt vorher der Hinweis „Für heute hast du genug Neues“ mit „Trotzdem weiter“, „Wiederholen“ und „Später“. Auf Heute steht „Neu heute n/Budget“, betroffene Einträge tragen die Notiz „Tagesbudget erreicht“. Als neu zählt ein Atom nur, wenn sein allererstes Ereignis ein `grade` von heute ist; per Einstufung eingetragene Atome zählen nie. Lektionen bleiben in der Kursansicht der Reihe nach.
 
 ## [0.4.0] – 2026-11-29
 
