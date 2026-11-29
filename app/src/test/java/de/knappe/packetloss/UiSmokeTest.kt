@@ -1,0 +1,169 @@
+package de.knappe.packetloss
+
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.printToString
+import androidx.compose.ui.test.performScrollTo
+import de.knappe.packetloss.kernel.Content
+import de.knappe.packetloss.kernel.Engine
+import de.knappe.packetloss.kernel.MemoryStore
+import de.knappe.packetloss.kernel.SessionKind
+import de.knappe.packetloss.kernel.Step
+import de.knappe.packetloss.kernel.decodeManifest
+import de.knappe.packetloss.kernel.readCandidates
+import de.knappe.packetloss.ui.EngineApp
+import de.knappe.packetloss.ui.LocalPal
+import de.knappe.packetloss.ui.Pal
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/** Rauchtest der Oberfläche unter Robolectric: rendert alle Tabs und spielt Lektionen über die Bedienung durch. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35])
+class UiSmokeTest {
+    @get:Rule val rule = createComposeRule()
+
+    /** Echte Inhalte, wenn vorhanden, sonst das Beispielpaket */
+    private fun content(): Content {
+        val dirs = (File(repoRoot, "content-sources").listFiles() ?: emptyArray()).map { File(it, "content") }
+            .filter { File(it, "manifest.json").isFile }.associateBy { decodeManifest(File(it, "manifest.json").readText()).id }
+        if (dirs.isNotEmpty()) {
+            val read = { p: String -> File(dirs.getValue(p.substringBefore('/')), p.substringAfter('/')).readText() }
+            return Content(readCandidates(read, dirs.keys.toList(), BuildConfig.VERSION_NAME))
+        }
+        return Content(readCandidates(fsReader(File(repoRoot, "app/src/main/assets/content")), listOf("sample"), BuildConfig.VERSION_NAME))
+    }
+
+    private fun mount(E: Engine, dark: Boolean = false) {
+        rule.setContent { CompositionLocalProvider(LocalPal provides Pal(dark)) { EngineApp(E) } }
+        rule.waitForIdle()
+    }
+
+    private fun click(text: String) {
+        val exact = rule.onAllNodesWithText(text)
+        val n = if (exact.fetchSemanticsNodes().isNotEmpty()) exact[0] else rule.onAllNodesWithText(text, substring = true)[0]
+        try { n.performScrollTo() } catch (_: AssertionError) { /* nicht in einer Scroll-Ansicht (Tabbar, Fuß) */ }
+        n.performClick()
+        rule.waitForIdle()
+    }
+
+    @Test fun tabsUndEineLektionUeberDieBedienung() {
+        val C = content()
+        val E = Engine(C, MemoryStore(), { local(2026, 11, 29, 9) }, { ZONE })
+        mount(E)
+        rule.onNodeWithText("heute · git log --graph").assertIsDisplayed()
+        rule.onNodeWithText("Nichts fällig").assertIsDisplayed()
+        click("Kurse")
+        rule.onNodeWithText("Lernpfade").assertIsDisplayed()
+        val P = E.paths.first()
+        rule.onNodeWithContentDescription("Lernpfad ${P.name} öffnen").performClick(); rule.waitForIdle()
+        rule.onNodeWithText("pfad/${P.id}").assertIsDisplayed()
+        val sid = P.sections.first { C.section(it).firstPlayable != null }
+        click(C.section(sid).name)
+        rule.onNodeWithText("voraussetzungen").performScrollTo().assertIsDisplayed()
+        click("Von vorn beginnen")
+        val S = E.session
+        assertNotNull(S)
+        var guard = 0
+        while (!S!!.atEnd && guard++ < 200) {
+            val st = S.current!!
+            rule.runOnIdle {
+                when (st) {
+                    is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
+                    is Step.Doubling -> S.doubleN()
+                    is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer, st.p) } }
+                    is Step.Q, is Step.Predict, is Step.Check -> S.select(S.question(st)!!.answerIndex!!)
+                    else -> Unit
+                }
+            }
+            rule.waitForIdle()
+            if (st is Step.Q || st is Step.Predict || st is Step.Check) click("Prüfen")
+            val next = listOf("Weiter", "Alles machen", "Los geht").firstOrNull { rule.onAllNodesWithText(it, substring = true).fetchSemanticsNodes().isNotEmpty() }
+            assertNotNull("kein Weiter bei $st checked=${S.checked} ok=${S.ok} sel=${S.sel}\n" + rule.onRoot().printToString(), next)
+            click(next!!)
+        }
+        assertTrue(S.atEnd)
+        rule.onNodeWithText("lektion abgeschlossen").assertIsDisplayed()
+        click("Zum Pfad")
+        assertNull(E.session)
+        click("Heute")
+        rule.onNodeWithText("laufend").assertIsDisplayed()
+        click("Gedächtnis")
+        rule.onNodeWithText("konzepte in der wiederholung", substring = true).assertIsDisplayed()
+        click("Einstellungen")
+        rule.onNodeWithText("sicherung").performScrollTo().assertIsDisplayed()
+        click("Tag vorspulen")
+        assertEquals(1, E.day)
+    }
+
+    @Test fun jedeLektionRendertDunkel() {
+        val C = content()
+        val E = Engine(C, MemoryStore(), { local(2026, 11, 29, 9) }, { ZONE })
+        C.addons.forEach { E.setAddon(it.id, true) }
+        mount(E, dark = true)
+        var lessons = 0
+        for (sid in C.sectionOrder) C.section(sid).lessons.forEachIndexed { li, L ->
+            if (L.steps == null) return@forEachIndexed
+            rule.runOnIdle { E.endSession(); E.startSection(SessionKind.LESSON, sid, li) }
+            rule.waitForIdle()
+            val S = E.session ?: return@forEachIndexed // heute schon eine neue Lektion im Abschnitt
+            var guard = 0
+            while (!S.atEnd && guard++ < 300) {
+                rule.runOnIdle {
+                    val st = S.current!!
+                    when (st) {
+                        is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
+                        is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
+                        is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer, st.p) } }
+                        is Step.Q, is Step.Predict, is Step.Check, is Step.Cp -> {
+                            val q = S.question(st)!!
+                            S.select((q.answerIndex!! + if (guard % 3 == 0) 1 else 0) % q.choices.size)
+                            if (st !is Step.Cp) S.check()
+                        }
+                        else -> Unit
+                    }
+                }
+                rule.waitForIdle()
+                rule.runOnIdle { if (S.current is Step.Cp) S.cpAnswer(false) else S.next() }
+                rule.waitForIdle()
+            }
+            rule.onNodeWithText("abgeschlossen", substring = true).assertIsDisplayed()
+            lessons++
+            rule.runOnIdle { E.advanceDay() }
+        }
+        assertTrue(lessons > 0)
+        // Einstufung und Wiederholung
+        C.placement.keys.firstOrNull()?.let { sid ->
+            rule.runOnIdle { E.endSession(); E.startSection(SessionKind.PLACEMENT, sid) }
+            rule.waitForIdle()
+            val S = E.session!!
+            while (!S.atEnd) { rule.runOnIdle { S.select(0); S.cpAnswer(false) }; rule.waitForIdle() }
+            rule.onNodeWithText("einstufung abgeschlossen").assertIsDisplayed()
+        }
+        rule.runOnIdle {
+            E.endSession()
+            val atom = C.atomOrder.first()
+            E.grade(atom, false, false, 0, false)
+            repeat(30) { E.advanceDay() }
+            E.startSession(SessionKind.REVIEW)
+        }
+        rule.waitForIdle()
+        rule.onNodeWithText("wiederholung ·", substring = true).assertIsDisplayed()
+    }
+}

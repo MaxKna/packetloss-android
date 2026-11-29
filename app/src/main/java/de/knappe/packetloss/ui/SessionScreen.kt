@@ -1,0 +1,627 @@
+package de.knappe.packetloss.ui
+
+// Session-Bildschirm: Lektion, Wiederholung, Einstufung (SessionView.swift / Session.tsx)
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import de.knappe.packetloss.kernel.Engine
+import de.knappe.packetloss.kernel.Flip
+import de.knappe.packetloss.kernel.Fmt
+import de.knappe.packetloss.kernel.LessonStep
+import de.knappe.packetloss.kernel.Question
+import de.knappe.packetloss.kernel.SessionKind
+import de.knappe.packetloss.kernel.SessionModel
+import de.knappe.packetloss.kernel.Step
+import de.knappe.packetloss.kernel.StreakResult
+import java.time.DayOfWeek
+import java.time.LocalDate
+import kotlin.math.min
+import kotlin.math.roundToLong
+
+@Composable
+fun SessionScreen(S: SessionModel) {
+    val E = useE()
+    val p = pal
+    val color = p.tint(E.colorOfSession(S))
+    val addon = if (S.kind == SessionKind.LESSON) E.C.addonOf(S.section) else null
+    val total = S.steps.size
+    val n = min(S.i + 1, total)
+    Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding()) {
+        Column560 {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Box(Modifier.size(28.dp).clickable(role = Role.Button) { E.endSession() }.semantics { contentDescription = "Session beenden" },
+                    contentAlignment = Alignment.Center) { LineIcon(Icons.close, p.muted, Modifier.size(16.dp)) }
+                Box(Modifier.weight(1f).height(3.dp).background(p.line, RoundedCornerShape(2.dp))) {
+                    Box(Modifier.fillMaxWidth(S.progress.toFloat()).height(3.dp).background(color, RoundedCornerShape(2.dp)))
+                }
+                Text(if (S.atEnd) "fertig" else "${Fmt.pad(n)}/${Fmt.pad(total)}", style = mono(12f, color = p.muted))
+            }
+            if (addon?.brand != null) Box(Modifier.padding(bottom = 6.dp)) { BrandMark(addon, color, 13f) }
+        }
+        key(S.i, S.atEnd) {
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+                Column560(Modifier.padding(top = 16.dp, bottom = 24.dp), gap = 16) { SessionContent(S, color) }
+            }
+        }
+        Box(Modifier.fillMaxWidth()) {
+            Column(Modifier.fillMaxWidth().navigationBarsPadding()) { FootView(S) }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
+    LocalTick.current // bei jeder Änderung der Session neu zeichnen
+    if (S.atEnd) {
+        if (S.kind == SessionKind.PLACEMENT) PlacementResults(S) else Results(S)
+        return
+    }
+    when (val st = S.current!!) {
+        is Step.CardSearch -> ExploreView(S, st.p, color)
+        is Step.Doubling -> ExploreView(S, st.p, color)
+        is Step.Name -> ExploreView(S, st.p, color)
+        is Step.Topology -> TopologyView(S, st.p, color)
+        Step.Offer -> Offer(S)
+        else -> QuestionBody(S, st, color)
+    }
+}
+
+@Composable
+private fun Offer(S: SessionModel) {
+    val E = useE()
+    val known = E.placeResult(S.section, S.lessonIndex) == "known"
+    Tag2("aus deiner einstufung", pal.muted)
+    H2(if (known) "Das kennst du schon" else "Einiges davon kennst du schon")
+    Lead(if (known) "Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. Du kannst sie trotzdem ganz durchgehen oder direkt zu den Abfragen springen."
+    else "Du kannst den Teil zum Ausprobieren überspringen und direkt zu den Abfragen gehen. Richtige Antworten starten dann eine Stufe höher.")
+}
+
+// MARK: Fuß
+
+/** Fuß im Rahmen der zentrierten Spalte */
+@Composable
+private fun FootC(kind: FootKind = FootKind.PLAIN, content: @Composable ColumnScope.() -> Unit) {
+    Foot(kind) {
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
+            Column(Modifier.widthIn(max = 528.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+        }
+    }
+}
+
+@Composable
+private fun FootView(S: SessionModel) {
+    val E = useE()
+    if (S.atEnd) { FootC { Btn("Zum Pfad", { E.endSession() }) }; return }
+    when (val st = S.current!!) {
+        is Step.Topology, is Step.CardSearch, is Step.Doubling, is Step.Name -> {
+            if (st is Step.Topology && st.p.ask != null && S.topologyExplored(st.p) && !S.askStarted) {
+                FootC { Btn("Zur Frage", { S.startAsk(st.p) }) }
+                return
+            }
+            val label = when {
+                S.exploreReady -> "Weiter"
+                st is Step.Doubling -> "Erst verdoppeln"
+                st is Step.Topology -> if (st.p.ask != null && S.askStarted) "Erst das Gerät antippen" else "Erst die Geräte erkunden"
+                else -> "Erst die Karte finden"
+            }
+            FootC { Btn(label, { S.next() }, enabled = S.exploreReady) }
+        }
+        Step.Offer -> FootC {
+            if (S.canSkip) BtnRow {
+                Btn("Alles machen", { S.next() }, Modifier.weight(1f), s = BtnStyle.Outline)
+                Btn("Zu den Abfragen", { S.skipExplore() }, Modifier.weight(1f))
+            } else Btn("Weiter", { S.next() })
+        }
+        is Step.Cp -> FootC {
+            BtnRow {
+                Btn("Weiß ich nicht", { S.cpAnswer(true) }, Modifier.weight(1f), s = BtnStyle.Outline)
+                Btn("Weiter", { S.cpAnswer(false) }, Modifier.weight(1f), enabled = S.sel != null)
+            }
+        }
+        else -> QuestionFoot(S, st)
+    }
+}
+
+@Composable
+private fun QuestionFoot(S: SessionModel, st: Step) {
+    LocalTick.current // bei jeder Änderung der Session neu zeichnen
+    val p = pal
+    val q = S.question(st) ?: return
+    if (!S.checked) {
+        FootC {
+            if (st.isCheck) BtnRow {
+                Btn("Weiß ich nicht", { S.unknown() }, Modifier.weight(1f), s = BtnStyle.Outline)
+                Btn("Prüfen", { S.check() }, Modifier.weight(1f), enabled = S.canCheck)
+            } else Btn("Prüfen", { S.check() }, enabled = S.canCheck)
+        }
+        return
+    }
+    if (st.isCheck) {
+        if (S.ok == true) {
+            FootC(FootKind.OK) {
+                Text("✓ richtig · das kennst du schon", style = mono(14f, FontWeight.SemiBold, p.ok))
+                if (S.canSkip) {
+                    FbText(q.explain + " Du kannst das Entdecken überspringen. Die Abfragen kommen trotzdem, und richtige Antworten starten dann eine Stufe höher.")
+                    BtnRow {
+                        Btn("Alles machen", { S.next() }, Modifier.weight(1f), s = BtnStyle.Outline)
+                        Btn("Überspringen", { S.skipExplore() }, Modifier.weight(1f), s = BtnStyle.Ok)
+                    }
+                } else {
+                    // Basic: immer alle Schritte
+                    FbText(q.explain + " Die Lektion festigt es trotzdem Schritt für Schritt.")
+                    Btn("Weiter", { S.next() }, s = BtnStyle.Ok)
+                }
+            }
+        } else {
+            FootC(FootKind.INFO) {
+                Text("kein problem", style = mono(14f, FontWeight.SemiBold, p.ink))
+                FbText("Genau das baust du in den nächsten Minuten selbst auf. Am Ende kannst du diese Frage beantworten.")
+                Btn("Los geht’s", { S.next() })
+            }
+        }
+        return
+    }
+    val ok = S.ok == true
+    val isQ = st is Step.Q
+    val retry = st is Step.Q && st.retry
+    val sched = when {
+        !isQ -> null
+        S.lastGraded != null -> "→ nächste abfrage in ${Fmt.days(S.lastGraded!!)}"
+        retry -> "→ sitzt besser · planung bleibt bei morgen"
+        else -> null
+    }
+    val why = if (!ok) q.why(S.sel) else null
+    val picked = S.sel?.let { q.options.getOrNull(it) }
+    FootC(if (ok) FootKind.OK else FootKind.BAD) {
+        Text(if (ok) "✓ richtig" else "✗ nicht ganz", style = mono(14f, FontWeight.SemiBold, if (ok) p.ok else p.bad))
+        if (!ok) Text(inline("Richtig wäre `${q.rightText}`"), style = sans(14f, color = p.ink2))
+        if (!ok && why != null && picked != null) Text(inline("`$picked`: $why"), style = sans(14f, color = p.ink2))
+        if (q.explain.isNotEmpty()) FbText(q.explain)
+        if (!ok && isQ) Text("→ kommt in dieser session nochmal, in anderer form", style = mono(12f, color = p.muted))
+        if (ok && sched != null) Text(sched, style = mono(12f, color = p.muted))
+        Btn("Weiter", { S.next() }, s = if (ok) BtnStyle.Ok else BtnStyle.Bad)
+    }
+}
+
+// MARK: Fragen
+
+@Composable
+private fun QuestionBody(S: SessionModel, st: Step, color: Color) {
+    val E = useE()
+    val p = pal
+    val q = S.question(st) ?: return
+    val code = E.C.codeFor(q.codeRef)
+    when (st) {
+        is Step.Cp -> Tag2("einstufung · frage ${st.i + 1}/${S.steps.size} · lektion ${Fmt.pad((q.lesson ?: 0) + 1)}", p.muted)
+        is Step.Check -> Tag2("einstufung · wird nicht bewertet", p.muted)
+        is Step.Predict -> Tag2("vorhersage", color)
+        is Step.Q -> when {
+            st.retry -> Tag2("nochmal · anders gefragt", p.bad)
+            st.review -> Tag2("wiederholung · ${E.C.section(E.C.atom(st.atom).topic).name.lowercase()}", p.warn)
+            else -> Tag2(if (q.kind == "transfer") "abfrage · anwenden" else "abfrage", color)
+        }
+        else -> Unit
+    }
+    if (st.isCheck) {
+        H2("Weißt du das schon?")
+        Lead(if (S.canSkip) "Wenn ja, überspringst du den Entdecken-Teil und gehst direkt zu den Abfragen."
+        else "Probier es einfach. Danach geht es mit der Lektion weiter.")
+    }
+    q.image?.let { img ->
+        val shape = RoundedCornerShape(12.dp)
+        Box(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(vertical = 12.dp), contentAlignment = Alignment.Center) {
+            DeviceGlyph(img, Modifier.height(120.dp).aspectRatio(1.5f), accent = color)
+        }
+    }
+    H2(q.prompt, if (st.isCheck) 18f else 21f)
+    if (code != null) CodeBlock(code)
+    if (q.type == "fill") Fill(S, q, color) else Options(S, q)
+}
+
+@Composable
+private fun Options(S: SessionModel, q: Question) {
+    LocalTick.current // bei jeder Änderung der Session neu zeichnen
+    val p = pal
+    val opts = q.options
+    val ans = q.answerIndex
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in S.perm) {
+            val selected = S.sel == i
+            val right = S.checked && i == ans
+            val wrong = S.checked && selected && i != ans
+            val (bg, border, bw) = when {
+                right -> Triple(p.okSoft, p.ok, 2)
+                wrong -> Triple(p.badSoft, p.bad, 2)
+                selected -> Triple(p.surface, p.ink, 2)
+                else -> Triple(p.surface, p.line2, 1)
+            }
+            val shape = RoundedCornerShape(10.dp)
+            Text(
+                opts[i], style = if (q.mono) mono(14f, color = p.ink) else sans(15f, color = p.ink),
+                modifier = Modifier.fillMaxWidth().background(bg, shape).border(bw.dp, border, shape)
+                    .clickable(enabled = !S.checked, role = Role.RadioButton) { S.select(i) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Fill(S: SessionModel, q: Question, color: Color) {
+    LocalTick.current // bei jeder Änderung der Session neu zeichnen
+    val p = pal
+    val parts = (q.sentence ?: "").split("___")
+    val tokens = q.options
+    val sel = S.sel
+    val blank = if (sel != null && sel >= 0) tokens[sel] else "      "
+    val c = if (S.checked) (if (S.ok == true) p.ok else p.bad) else color
+    Text(buildAnnotatedString {
+        append(parts.getOrElse(0) { "" })
+        withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, color = c, textDecoration = TextDecoration.Underline)) { append(" $blank ") }
+        if (parts.size > 1) append(parts[1])
+    }, style = TextStyle(fontFamily = Sans, fontSize = 17.sp, lineHeight = 34.sp, color = p.ink))
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        for (i in S.perm) {
+            val shape = RoundedCornerShape(8.dp)
+            Text(tokens[i], style = mono(14f, color = p.ink),
+                modifier = Modifier.alpha(if (S.sel == i) 0f else 1f).background(p.surface, shape).border(1.dp, p.line2, shape)
+                    .clickable(enabled = !S.checked && S.sel != i, role = Role.Button) { S.select(i) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp))
+        }
+    }
+}
+
+// MARK: Entdecken
+
+@Composable
+private fun ExploreHeader(tag: String, step: LessonStep, color: Color) {
+    Tag2(tag, color)
+    step.title?.let { H2(it) }
+    step.lead?.let { Lead(it) }
+}
+
+@Composable
+private fun GameHead(target: Int, counter: String) {
+    val p = pal
+    Row(verticalAlignment = Alignment.Bottom) {
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(color = p.muted, fontSize = 14.sp, fontFamily = Sans)) { append("gesucht ") }
+            withStyle(SpanStyle(fontFamily = Mono, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = p.ink)) { append("$target") }
+        }, modifier = Modifier.weight(1f))
+        Text(counter, style = mono(12f, color = p.muted))
+    }
+}
+
+@Composable
+private fun PCard(label: String, up: Boolean, hit: Boolean, out: Boolean, hint: String?, enabled: Boolean, aria: String, onClick: () -> Unit, modifier: Modifier) {
+    val p = pal
+    val shape = RoundedCornerShape(8.dp)
+    Column(
+        modifier.aspectRatio(3f / 4f).alpha(if (out) 0.25f else 1f).background(if (up) p.surface else p.sunk, shape)
+            .border(if (hit) 2.dp else 1.dp, if (hit) p.ok else p.line2, shape)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = aria },
+        horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+    ) {
+        Text(label, style = mono(18f, FontWeight.Medium, if (hit) p.ok else if (up) p.ink else p.faint))
+        if (hint != null) Text(hint, style = mono(10.5f, color = p.muted))
+    }
+}
+
+@Composable
+private fun CardGrid(n: Int, cols: Int, card: @Composable (Int, Modifier) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (start in 0 until n step cols) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (i in start until start + cols) if (i < n) card(i, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+        }
+    }
+}
+
+@Composable
+private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
+    LocalTick.current // bei jeder Änderung der Session neu zeichnen
+    val p = pal
+    val cols = if (S.count <= 8) 4 else 5
+    when {
+        step.type == "explore.cardSearch" && step.sorted != true -> {
+            val n = S.upUnsorted.size
+            val total = S.count
+            val t = S.target
+            ExploreHeader("entdecken", step, color)
+            GameHead(t, "$n aufgedeckt")
+            CardGrid(S.cards.size, cols) { i, m ->
+                val v = S.cards[i]
+                val up = i in S.upUnsorted
+                PCard(if (up) "$v" else "?", up, up && v == t, false, null, !up && !S.found, if (up) "$v" else "verdeckte Karte", { S.flipUnsorted(i) }, m)
+            }
+            if (S.found) Callout(buildAnnotatedString {
+                if (n == total) { append(bold("Alle $total aufgedeckt.")); append(" Das ist der schlimmste Fall: Die $t lag ganz hinten.") }
+                else { append(bold("Gefunden nach $n Karte${if (n > 1) "n" else ""}.")); append(" Das war Glück. Im schlimmsten Fall liegt die $t ganz hinten, dann brauchst du alle $total.") }
+                append(" Bei gemischten Karten hilft dir keine aufgedeckte Karte bei der nächsten.")
+            })
+        }
+        step.type == "explore.cardSearch" -> {
+            val f = S.flips
+            val left = if (S.found) 1 else S.hi - S.lo + 1
+            val mx = S.maxTries
+            ExploreHeader("entdecken", step, color)
+            GameHead(S.target, "$f versuch${if (f == 1) "" else "e"} · $left möglich")
+            CardGrid(S.cards.size, cols) { i, m ->
+                val v = S.cards[i]
+                val u = S.upSorted[i]
+                val out = u == null && (i < S.lo || i > S.hi)
+                PCard(if (u != null) "$v" else "?", u != null, u == Flip.HIT, out && !S.found,
+                    when (u) { Flip.HIGHER -> "höher ›"; Flip.LOWER -> "‹ tiefer"; else -> null },
+                    u == null && !out && !S.found, if (u != null) "$v" else if (out) "ausgeschlossen" else "verdeckte Karte", { S.flipSorted(i) }, m)
+            }
+            if (!S.found && f > 0) Note("Ausgegraute Karten können es nicht mehr sein.")
+            if (S.found) {
+                Callout(buildAnnotatedString {
+                    if (f <= mx) {
+                        append(bold("Gefunden in $f Versuch${if (f == 1) "" else "en"}."))
+                        append(" Jeder Versuch schließt etwa die Hälfte der übrigen Karten aus. Wer immer die Mitte nimmt, braucht bei ${S.count} Karten nie mehr als $mx.")
+                    } else {
+                        append(bold("Gefunden in $f Versuchen."))
+                        append(" Tipp: Nimm immer die Mitte des Bereichs, der noch übrig ist. Dann fällt jedes Mal die Hälfte weg, und $mx Versuche reichen immer.")
+                    }
+                })
+                Btn("Nochmal mit neuen Karten", { S.replaySorted() }, s = BtnStyle.Outline, small = true, full = false)
+            }
+        }
+        step.type == "explore.doubling" -> {
+            val n = S.dn
+            val lg = Math.round(Math.log(n + 1.0) / Math.log(2.0))
+            val show = S.lastOpDouble
+            val million = (1L shl 20) - 1
+            ExploreHeader("entdecken", step, color)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("n =", style = mono(14f, color = p.muted))
+                    Text(Fmt.int(n), style = mono(26f, FontWeight.Medium, p.ink, lh = 1.2f))
+                }
+                DblRow("Gemischt durchsuchen", Fmt.int(n), Fmt.time(n.toDouble()), if (show) "×2" else null, true)
+                DblRow("Sortiert halbieren", "$lg", Fmt.time(lg.toDouble()), if (show) "+1" else null, false)
+                BtnRow {
+                    Btn("Verdoppeln", { S.doubleN() }, Modifier.weight(1f), s = BtnStyle.Outline, small = true, enabled = n < (1L shl 30))
+                    Btn("Auf 1 Million", { S.jumpMillion() }, Modifier.weight(1f), s = BtnStyle.Outline, small = true, enabled = n < million)
+                }
+            }
+            if (S.presses > 0) {
+                if (n >= million) {
+                    val size = if (n >= (1L shl 30) - 1) "einer Milliarde" else "${Fmt.int((n / 1e6).roundToLong())} Million" + (if (n >= 2_000_000) "en" else "")
+                    Callout(buildAnnotatedString {
+                        append("Bei rund $size Karten: "); append(bold(Fmt.time(n.toDouble()))); append(" gegen "); append(bold(Fmt.time(lg.toDouble()) + "."))
+                        append(" Je größer n, desto weiter liegen die beiden auseinander.")
+                    })
+                } else Callout("Gemischt verdoppeln sich die Schritte mit n. Sortiert kommt bei jeder Verdopplung nur ein Schritt dazu.")
+            }
+            Note("Genau genommen wird aus n jeweils 2n + 1, damit beim Halbieren immer eine Mitte da ist.")
+        }
+        else -> {
+            ExploreHeader("benennen", step, color)
+            Column {
+                Hairline()
+                for (it in step.items ?: emptyList()) {
+                    Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Box(Modifier.width(100.dp)) {
+                            if (it.image != null) DeviceGlyph(it.image, Modifier.size(64.dp, 42.dp), accent = color)
+                            else Text(it.symbol, style = mono(18f, FontWeight.Medium, color), softWrap = false)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(it.name, style = sans(15f, FontWeight.SemiBold, p.ink))
+                            Text(it.desc, style = sans(14f, color = p.muted))
+                        }
+                    }
+                    Hairline()
+                }
+            }
+            step.note?.let { Callout(it) }
+        }
+    }
+}
+
+@Composable
+private fun DblRow(label: String, steps: String, time: String, delta: String?, lin: Boolean) {
+    val p = pal
+    val shape = RoundedCornerShape(10.dp)
+    Row(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(label, style = sans(14f, color = p.muted))
+            Text(steps, style = mono(22f, FontWeight.Medium, p.ink, lh = 1.2f))
+            Text("$time im schlimmsten Fall", style = mono(11.5f, color = p.faint))
+        }
+        if (delta != null) Text(delta, style = mono(14f, FontWeight.Medium, if (lin) p.bad else p.ok),
+            modifier = Modifier.background(if (lin) p.badSoft else p.okSoft, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
+    }
+}
+
+// MARK: Ergebnisse
+
+@Composable
+private fun KPIRow(items: List<Triple<String, String, Boolean>>) {
+    val p = pal
+    val shape = RoundedCornerShape(12.dp)
+    Row(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape)) {
+        items.forEachIndexed { i, (v, l, ok) ->
+            if (i > 0) Box(Modifier.width(1.dp).height(64.dp).background(p.line))
+            Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(v, style = mono(22f, FontWeight.Medium, if (ok) p.ok else p.ink, lh = 1.2f), maxLines = 1)
+                Text(l, style = mono(11.5f, color = p.muted), maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Results(S: SessionModel) {
+    val E = useE()
+    val p = pal
+    val ids = S.firstOrder
+    val okN = ids.count { S.first[it] == true }
+    val left = E.dueAtoms().size
+    val x = E.xpToday
+    val goal = Engine.GOAL
+    val goalHit = S.goalBefore < goal && x >= goal
+    val sec = E.C.sections[S.section]
+    val next = if (S.kind == SessionKind.LESSON) E.nextLesson(S.section) else null
+    val L = next?.let { sec?.lessons?.getOrNull(it) }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Tag2(if (S.kind == SessionKind.LESSON) "lektion abgeschlossen" else "wiederholung abgeschlossen", p.tint(E.colorOfSession(S)))
+        H2(if (S.kind == SessionKind.LESSON) "${sec?.name ?: ""} · ${Fmt.pad(S.lessonIndex + 1)} ${sec?.lessons?.getOrNull(S.lessonIndex)?.t ?: ""}"
+        else "${ids.size} Konzept${if (ids.size == 1) "" else "e"} wiederholt", 24f)
+        Lead(if (okN == ids.size) "Alles beim ersten Versuch richtig." else "$okN von ${ids.size} beim ersten Versuch richtig. Der Rest kommt morgen wieder.", p.muted)
+    }
+    KPIRow(listOf(
+        Triple("$okN/${ids.size}", "korrekt", true),
+        Triple("+${S.xp}", "xp", false),
+        Triple("${min(x, goal)}/$goal", if (goalHit) "tagesziel ✓" else "tagesziel", x >= goal),
+    ))
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Week()
+        val st = mono(12.5f)
+        Text(buildAnnotatedString {
+            withStyle(SpanStyle(color = p.muted)) { append("streak ") }
+            when (S.streakResult) {
+                StreakResult.COUNTED -> {
+                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} ${if (E.state.streak == 1) "tag" else "tage"}") }
+                    withStyle(SpanStyle(color = p.muted)) { append(" · heute gezählt") }
+                }
+                StreakResult.ALREADY -> {
+                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} tage") }
+                    withStyle(SpanStyle(color = p.muted)) { append(" · heute schon gezählt") }
+                }
+                else -> {
+                    withStyle(SpanStyle(color = p.warn, fontWeight = FontWeight.SemiBold)) { append("offen") }
+                    withStyle(SpanStyle(color = p.muted)) { append(" · noch $left wiederholung${if (left > 1) "en" else ""} fällig, dann zählt der tag") }
+                }
+            }
+        }, style = st)
+    }
+    if (ids.isNotEmpty()) {
+        Column {
+            Label2("planung · nächste abfrage")
+            for (id in ids) {
+                val ok = S.first[id] == true
+                val m = E.mem[id]
+                Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(if (ok) "✓" else "✗", style = mono(12f, color = if (ok) p.ok else p.bad), modifier = Modifier.width(16.dp))
+                    Text(E.C.atom(id).title, style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
+                    Text("+${S.firstInt[id] ?: 0} d", style = mono(12f, color = p.ink), maxLines = 1)
+                    Text("s${m?.let { Engine.stage(it) } ?: 1}", style = mono(12f, color = p.faint))
+                }
+                Hairline()
+            }
+        }
+    }
+    if (L != null && next != null) Note("als nächstes: ${Fmt.pad(next + 1)} · ${(L.t ?: "").lowercase()} · ${L.k.split(':').firstOrNull() ?: ""}", mono = true)
+}
+
+private val DAY_NAMES = mapOf(
+    DayOfWeek.MONDAY to "Mo", DayOfWeek.TUESDAY to "Di", DayOfWeek.WEDNESDAY to "Mi", DayOfWeek.THURSDAY to "Do",
+    DayOfWeek.FRIDAY to "Fr", DayOfWeek.SATURDAY to "Sa", DayOfWeek.SUNDAY to "So",
+)
+
+@Composable
+private fun Week() {
+    val E = useE()
+    val p = pal
+    val on = E.state.streakHistory.toSet()
+    Row(Modifier.fillMaxWidth().semantics { contentDescription = "Streak: ${E.shownStreak} Tage" }, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (off in -6..0) {
+            val d = E.day + off
+            val date = LocalDate.now().plusDays(off.toLong())
+            val today = off == 0
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                val shape = RoundedCornerShape(6.dp)
+                Box(Modifier.widthIn(max = 36.dp).fillMaxWidth().let { if (today) it.border(1.dp, p.ink, RoundedCornerShape(8.dp)).padding(2.dp) else it }
+                    .aspectRatio(1f).background(if (d in on) p.ok else p.sunk, shape).border(1.dp, if (d in on) p.ok else p.line, shape))
+                Text(DAY_NAMES[date.dayOfWeek] ?: "", style = mono(11f, color = if (today) p.ink else p.faint))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlacementResults(S: SessionModel) {
+    val E = useE()
+    val p = pal
+    val r = S.placeRes ?: emptyList()
+    fun c(k: String) = r.count { it == k }
+    // iOS bezieht sich hier fest auf O-Klassen; wie im Web gilt der eingestufte Abschnitt
+    val sec = E.C.section(S.section)
+    val lessons = sec.lessons
+    val saved = lessons.withIndex().sumOf { (i, l) -> if (r.getOrNull(i) == "known") l.min else 0 }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Tag2("einstufung abgeschlossen", p.tint(E.colorOfSession(S)))
+        H2("Dein Einstieg in ${sec.name}", 24f)
+    }
+    KPIRow(listOf(Triple("${c("known")}/${lessons.size}", "lektionen bekannt", true), Triple("$saved min", "lektionszeit gespart", false)))
+    Column {
+        Hairline()
+        lessons.forEachIndexed { i, l ->
+            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(Fmt.pad(i + 1), style = mono(12f, color = p.faint), modifier = Modifier.width(28.dp))
+                Text(l.t ?: "", style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
+                when (r.getOrNull(i)) {
+                    "known" -> Text("bekannt", style = mono(12f, color = p.ok))
+                    "partial" -> Text("kürzer", style = mono(12f, color = p.warn))
+                    else -> Text("neu", style = mono(12f, color = p.faint))
+                }
+            }
+            Hairline()
+        }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        @Composable fun tip(b: String, t: String) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(b, style = mono(11.5f, FontWeight.Medium, p.muted))
+            Text(t, style = sans(14f, color = p.ink))
+        }
+        tip("bekannt", "Die Lektion entfällt. Ihre Konzepte steigen auf Stufe 3 ein und kommen in einer Woche als Wiederholung. Sitzen sie dann nicht, fallen sie normal zurück.")
+        if (sec.level.trim().equals("Basic", ignoreCase = true)) tip("kürzer", "In Basic-Abschnitten läuft die Lektion trotzdem ganz durch.")
+        else tip("kürzer", "Den Teil zum Ausprobieren kannst du überspringen. Die Abfragen bleiben.")
+        tip("neu", "Die ganze Lektion, wie gewohnt.")
+    }
+}
+
