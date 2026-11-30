@@ -95,9 +95,14 @@ fun SessionScreen(S: SessionModel) {
 private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
     LocalTick.current // bei jeder Änderung der Session neu zeichnen
     if (S.atEnd) {
-        if (S.kind == SessionKind.PLACEMENT) PlacementResults(S) else Results(S)
+        when (S.kind) {
+            SessionKind.PLACEMENT -> PlacementResults(S)
+            SessionKind.SHOWCASE -> ShowcaseEnd(S)
+            else -> Results(S)
+        }
         return
     }
+    if (S.kind == SessionKind.SHOWCASE) ShowcaseTag(S, color)
     when (val st = S.current!!) {
         is Step.CardSearch -> ExploreView(S, st.p, color)
         is Step.Doubling -> ExploreView(S, st.p, color)
@@ -110,6 +115,27 @@ private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
         Step.Offer -> Offer(S)
         else -> QuestionBody(S, st, color)
     }
+}
+
+/** Rundgang: welcher Schritttyp, woher das Beispiel stammt, Überspringen */
+@Composable
+private fun ShowcaseTag(S: SessionModel, color: Color) {
+    val E = useE()
+    val it = S.showcase.getOrNull(S.i) ?: return
+    val sec = E.C.sections[it.section]
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Tag2("rundgang · ${it.label.lowercase()} · ${it.type}", color)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Box(Modifier.weight(1f)) { Note("beispiel aus ${sec?.name ?: it.section} · lektion ${Fmt.pad(it.lesson + 1)}", mono = true) }
+            Btn(if (S.i + 1 < S.steps.size) "Überspringen" else "Beenden", { S.next() }, s = BtnStyle.Outline, small = true, full = false)
+        }
+    }
+}
+
+@Composable
+private fun ShowcaseEnd(S: SessionModel) {
+    H2("Rundgang beendet", 24f)
+    Lead("${if (S.steps.size == 1) "Ein Schritttyp" else "${S.steps.size} Schritttypen"} angesehen. Der Lernstand ist unverändert.")
 }
 
 @Composable
@@ -137,7 +163,7 @@ private fun FootC(kind: FootKind = FootKind.PLAIN, content: @Composable ColumnSc
 @Composable
 private fun FootView(S: SessionModel) {
     val E = useE()
-    if (S.atEnd) { FootC { Btn("Zum Pfad", { E.endSession() }) }; return }
+    if (S.atEnd) { FootC { Btn(if (S.kind == SessionKind.SHOWCASE) "Fertig" else "Zum Pfad", { E.endSession() }) }; return }
     when (val st = S.current!!) {
         is Step.Sort -> FootC { if (S.sortDone) Btn("Weiter", { S.next() }) else Btn("Prüfen", { S.sortCheck() }) }
         is Step.Match -> FootC {

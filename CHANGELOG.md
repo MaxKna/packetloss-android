@@ -6,6 +6,9 @@ Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+- Demo-Modus: Einstellungen → „Schritttypen ansehen“ startet einen Rundgang mit je einem echten Beispiel pro Schritttyp, einzeln oder alle nacheinander. Jeder Schritt lässt sich überspringen; Antworten ändern den Lernstand nicht.
+
 ## [0.6.0] – 2026-11-30
 
 ### Geändert

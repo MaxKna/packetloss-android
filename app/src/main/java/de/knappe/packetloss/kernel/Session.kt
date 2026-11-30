@@ -7,7 +7,52 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-enum class SessionKind { LESSON, REVIEW, PLACEMENT }
+enum class SessionKind { LESSON, REVIEW, PLACEMENT, SHOWCASE }
+
+/** Rundgang im Demo-Modus: je Schritttyp ein Beispiel aus den echten Inhalten, ohne Bewertung */
+data class ShowcaseItem(val type: String, val label: String, val section: String, val lesson: Int)
+
+object Showcase {
+    val types: List<Pair<String, String>> = listOf(
+        "check" to "Einstufungsfrage", "name" to "Namenskarten", "explore.cardSearch" to "Karten suchen",
+        "explore.doubling" to "Verdoppeln", "predict" to "Vorhersage", "topology" to "Netzplan", "trace" to "Paketweg",
+        "sort" to "Reihenfolge", "match" to "Zuordnen", "subnet" to "Subnetz-Rechner", "quiz" to "Abfrage",
+    )
+
+    /** Erstes Beispiel je Schritttyp, in der Reihenfolge der Lernpfade */
+    fun items(C: Content): List<Pair<ShowcaseItem, Step>> {
+        val order = LinkedHashSet<String>().apply { C.paths.forEach { addAll(it.sections) }; addAll(C.sections.keys) }
+        val out = mutableListOf<Pair<ShowcaseItem, Step>>()
+        for ((type, label) in types) {
+            run found@{
+                for (sid in order) {
+                    val lessons = C.sections[sid]?.lessons ?: continue
+                    lessons.forEachIndexed { l, lesson ->
+                        for (st in lesson.steps ?: emptyList()) {
+                            if (st.type != type) continue
+                            val step: Step? = when (st.type) {
+                                "check" -> st.question?.let { Step.Check(it) }
+                                "predict" -> st.question?.let { Step.Predict(it) }
+                                "explore.cardSearch" -> Step.CardSearch(st)
+                                "explore.doubling" -> Step.Doubling(st)
+                                "name" -> Step.Name(st)
+                                "topology" -> if (!st.nodes.isNullOrEmpty()) Step.Topology(st) else null
+                                "sort" -> if (StepCheck.sortOk(st)) Step.Sort(st) else null
+                                "match" -> if (StepCheck.matchOk(st)) Step.Match(st) else null
+                                "subnet" -> if (StepCheck.subnetOk(st)) Step.Subnet(st) else null
+                                "trace" -> if (StepCheck.traceOk(st)) Step.Trace(st) else null
+                                "quiz" -> st.atoms?.firstOrNull { (C.atoms[it]?.qs?.size ?: 0) > 0 }?.let { Step.Q(it, 0, review = false, retry = false) }
+                                else -> null
+                            }
+                            if (step != null) { out += ShowcaseItem(type, label, sid, l) to step; return@found }
+                        }
+                    }
+                }
+            }
+        }
+        return out
+    }
+}
 
 sealed interface Step {
     /** Einstufungsfrage am Anfang der Lektion */
@@ -81,8 +126,14 @@ class SessionModel(
     val lessonIndex: Int = 0,
     private val rng: () -> Double = { Math.random() },
 ) {
+    /** Rundgang: `topic` ist ein Schritttyp oder fehlt (alle Typen nacheinander) */
+    private val tour: List<Pair<ShowcaseItem, Step>> =
+        if (kind == SessionKind.SHOWCASE) Showcase.items(engine.C).filter { topic == null || it.first.type == topic } else emptyList()
+    /** Rundgang: Herkunft je Schritt (parallel zu `steps`) */
+    val showcase: List<ShowcaseItem> = tour.map { it.first }
+
     /** Abschnitt und Lektion (bei LESSON), Abschnitt der Einstufung (bei PLACEMENT) */
-    val section: String = topic ?: "bigo"
+    val section: String = if (kind == SessionKind.SHOWCASE) (tour.firstOrNull()?.first?.section ?: "bigo") else (topic ?: "bigo")
     var steps: List<Step> = emptyList()
         private set
     var i = 0
@@ -198,11 +249,12 @@ class SessionModel(
     val content: Content = engine.C
 
     /** „Entdecken überspringen“ gibt es erst ab Fortgeschritten; in Basic laufen immer alle Schritte. */
-    val canSkip: Boolean = !content.section(section).level.trim().equals("Basic", ignoreCase = true)
+    val canSkip: Boolean = kind != SessionKind.SHOWCASE && !content.section(section).level.trim().equals("Basic", ignoreCase = true)
 
     init {
         val C = content
         when (kind) {
+            SessionKind.SHOWCASE -> steps = tour.map { it.second }
             SessionKind.PLACEMENT -> steps = (C.placement[section] ?: emptyList()).indices.map { Step.Cp(it) }
             SessionKind.LESSON -> {
                 val out = mutableListOf<Step>()
@@ -353,7 +405,7 @@ class SessionModel(
         val q = question(st) ?: return
         val right = sel != null && sel == q.answerIndex
         checked = true; ok = right; lastGraded = null
-        if (st is Step.Q) {
+        if (st is Step.Q && kind != SessionKind.SHOWCASE) {
             if (first[st.atom] == null) {
                 first[st.atom] = right; firstOrder += st.atom
                 val d = engine.grade(st.atom, right, boost, st.v, st.review)
@@ -560,6 +612,7 @@ class SessionModel(
         if (finished) return
         finished = true
         val E = engine
+        if (kind == SessionKind.SHOWCASE) return   // Rundgang verändert den Lernstand nicht
         if (kind == SessionKind.PLACEMENT) {
             val C = E.C
             val cp = C.placement[section] ?: emptyList()
