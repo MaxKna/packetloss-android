@@ -4,10 +4,26 @@ Alle nennenswerten Änderungen an der Android-App. Format nach [Keep a Changelog
 
 Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den Inhalten für alle gilt: Android 0.4.0 stellt dasselbe dar wie iOS und Web 0.4.0. Reine Android-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
-## [Unveröffentlicht]
+## [0.7.0] – 2026-11-30
 
 ### Hinzugefügt
+- Sechs neue interaktive Lektionsschritte (Erkunden, nicht bewertet, fallen ab Fortgeschritten beim Überspringen weg):
+  - `fill` (Code-Lücke): Kacheln in Lücken im Code setzen; „Prüfen“ markiert richtige mit ✓, leert falsche und zeigt ihren Hinweis.
+  - `bugline` (Fehler finden): die fehlerhafte Codezeile antippen; danach die korrigierte Zeile („So stimmt es:“).
+  - `stepper` (Schritt für Schritt): Code Zeile für Zeile mit Variablentabelle, geänderte Werte hervorgehoben, optional Aufrufstapel; an Fragen den neuen Wert wählen. „Zurück“ blättert.
+  - `gitgraph` (Git-Graph): Commit-Graph auf Canvas mit Spuren, Branch-Etiketten und HEAD; Vorhersage per gemischten Optionskarten oder „Ausführen“ (vorher → nachher).
+  - `sequence` (Ablaufdiagramm): Nachrichten zwischen Akteuren in die richtige Reihenfolge legen; „Prüfen“ nimmt ab der ersten falschen Position alles zurück.
+  - `estimate` (Schätzen): Regler mit −/+ auf linearer oder logarithmischer Skala, Rasten auf `step` bzw. 2 gültige Ziffern, Toleranz absolut oder als Faktor; „Zu hoch“/„Zu niedrig“. Erneutes Prüfen ohne Verschieben zählt nicht als Fehlversuch; liegt die gerastete Antwort nicht im Toleranzfenster, wird der Schritt übersprungen.
+- Bei diesen sechs erscheint nach 2 falschen Prüfungen „Lösung zeigen“ neben „Prüfen“ (bei `stepper` je Frame im Fragefeld).
+- Ungültige Schritte dieser Typen werden übersprungen wie unbekannte Typen.
+- Rundgang: die sechs Typen mit eigenen Etiketten vor der Abfrage.
+- Beispielpaket: dritte Lektion „Code, Git und Abläufe“ mit je einem Schritt pro neuem Typ (`minApp` 0.7.0).
+- Tests: Lückenprüfung, Fehlerzeile, Frames, Git-Spuren, Rückgabe beim Ablaufdiagramm, Rasten und Toleranz, Gültigkeit, „Lösung zeigen“, Bedienung unter Robolectric (hell und dunkel).
 - Demo-Modus: Einstellungen → „Schritttypen ansehen“ startet einen Rundgang mit je einem echten Beispiel pro Schritttyp, einzeln oder alle nacheinander. Jeder Schritt lässt sich überspringen; Antworten ändern den Lernstand nicht.
+
+### Geändert
+- versionName 0.7.0, versionCode 4. Inhalte mit den neuen Schritten verlangen `minApp: "0.7.0"`.
+- `min`, `max` und `start` in Schritten sind Zahlen mit Nachkommastellen (für `estimate`); `subnet` und `explore.doubling` verhalten sich wie bisher.
 
 ## [0.6.0] – 2026-11-30
 

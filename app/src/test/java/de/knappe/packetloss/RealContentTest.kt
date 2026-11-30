@@ -66,7 +66,8 @@ class RealContentTest {
                             while (!S.found) S.flipSorted((S.lo + S.hi) / 2)
                         } else finishCards(S)
                         is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
-                        is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace -> solve05(S)
+                        is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace, is Step.Fill, is Step.Bugline, is Step.Stepper,
+                        is Step.Git, is Step.Sequence, is Step.Estimate -> solve05(S)
                         is Step.Topology -> {
                             st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }
                             st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) }

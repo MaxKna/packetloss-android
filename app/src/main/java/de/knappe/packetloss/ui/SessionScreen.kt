@@ -112,6 +112,12 @@ private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
         is Step.Match -> MatchView(S, st.p, color)
         is Step.Subnet -> SubnetView(S, st.p, color)
         is Step.Trace -> TraceView(S, st.p, color)
+        is Step.Fill -> FillView(S, st.p, color)
+        is Step.Bugline -> BuglineView(S, st.p, color)
+        is Step.Stepper -> StepperView(S, st.p, color)
+        is Step.Git -> GitView(S, st.p, color)
+        is Step.Sequence -> SequenceView(S, st.p, color)
+        is Step.Estimate -> EstimateView(S, st.p, color)
         Step.Offer -> Offer(S)
         else -> QuestionBody(S, st, color)
     }
@@ -183,6 +189,39 @@ private fun FootView(S: SessionModel) {
                 S.traceCanGo(st.p) -> Btn("Nächster Schritt", { S.traceNext(st.p) })
                 else -> Btn("Erst das Gerät antippen", { }, enabled = false)
             }
+        }
+        is Step.Fill -> FootC {
+            if (S.fillDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn(if (S.fillComplete) "Prüfen" else "Erst alle Lücken füllen", { S.fillCheck() }, Modifier.weight(1f), enabled = S.fillComplete) }
+        }
+        is Step.Bugline -> FootC {
+            if (S.bugDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn(if (S.bugSel != null) "Prüfen" else "Erst eine Zeile antippen", { S.bugCheck() }, Modifier.weight(1f), enabled = S.bugSel != null) }
+        }
+        is Step.Stepper -> FootC {
+            BtnRow {
+                Btn("Zurück", { S.stepBack() }, Modifier.weight(1f), s = BtnStyle.Outline, enabled = S.stepFrame > 0)
+                when {
+                    S.stepDone(st.p) -> Btn("Weiter", { S.next() }, Modifier.weight(1f))
+                    S.stepCanGo(st.p) -> Btn("Nächster Schritt", { S.stepNext() }, Modifier.weight(1f))
+                    else -> Btn("Erst den Wert wählen", { }, Modifier.weight(1f), enabled = false)
+                }
+            }
+        }
+        is Step.Git -> FootC {
+            when {
+                S.gitDone -> Btn("Weiter", { S.next() })
+                st.p.options == null -> Btn("Ausführen", { S.gitRun() })
+                else -> RevealRow(S) { Btn(if (S.gitPick != null) "Prüfen" else "Erst eine Option wählen", { S.gitCheck() }, Modifier.weight(1f), enabled = S.gitPick != null) }
+            }
+        }
+        is Step.Sequence -> FootC {
+            if (S.seqDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn(if (S.seqComplete) "Prüfen" else "Erst alle Nachrichten legen", { S.seqCheck() }, Modifier.weight(1f), enabled = S.seqComplete) }
+        }
+        is Step.Estimate -> FootC {
+            if (S.estDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn("Prüfen", { S.estCheck() }, Modifier.weight(1f)) }
         }
         is Step.Topology, is Step.CardSearch, is Step.Doubling, is Step.Name -> {
             if (st is Step.Topology && st.p.ask != null && S.topologyExplored(st.p) && !S.askStarted) {

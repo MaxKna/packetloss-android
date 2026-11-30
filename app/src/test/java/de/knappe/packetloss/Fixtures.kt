@@ -157,7 +157,7 @@ class TestEngine(content: Content, start: Instant = local(2026, 11, 2, 9, 0)) {
 /** Wurzel des Repos (vom Gradle-Test gesetzt) */
 val repoRoot: File = File(System.getProperty("packetloss.root") ?: "..")
 
-/** Löst einen der 0.5-Schritte über die Session-Aktionen (für Durchspiel-Tests) */
+/** Löst einen der 0.5- oder 0.7-Schritte über die Session-Aktionen (für Durchspiel-Tests) */
 fun solve05(S: de.knappe.packetloss.kernel.SessionModel) {
     when (val st = S.current) {
         is de.knappe.packetloss.kernel.Step.Sort -> {
@@ -186,8 +186,49 @@ fun solve05(S: de.knappe.packetloss.kernel.SessionModel) {
                 S.traceNext(st.p)
             }
         }
+        else -> solve07(S)
+    }
+}
+
+/** Löst einen der 0.7-Schritte über die Session-Aktionen, ohne „Lösung zeigen“ */
+fun solve07(S: de.knappe.packetloss.kernel.SessionModel) {
+    when (val st = S.current) {
+        is de.knappe.packetloss.kernel.Step.Fill -> {
+            for (b in st.p.blanks!!) {
+                if (S.fillSel != b.id) S.fillTapBlank(b.id)
+                S.fillTile(b.answer)
+            }
+            S.fillCheck()
+        }
+        is de.knappe.packetloss.kernel.Step.Bugline -> { S.bugTap(st.p.answerLine!!); S.bugCheck() }
+        is de.knappe.packetloss.kernel.Step.Stepper -> while (true) {
+            S.stepAsk(st.p)?.let { S.stepPick(it.answer) }
+            if (S.stepDone(st.p)) break
+            S.stepNext()
+        }
+        is de.knappe.packetloss.kernel.Step.Git -> if (st.p.options == null) S.gitRun() else { S.gitSelect(st.p.answerId!!); S.gitCheck() }
+        is de.knappe.packetloss.kernel.Step.Sequence -> {
+            val fixed = st.p.fixed.orEmpty().toSet()
+            st.p.messages!!.filter { it.id !in fixed }.forEach { S.seqPlace(it.id) }
+            S.seqCheck()
+        }
+        is de.knappe.packetloss.kernel.Step.Estimate -> { S.estSet(st.p.answerNum!!); S.estCheck() }
         else -> Unit
     }
+}
+
+/** JSON → veränderbare Maps/Listen (wie [obj]/[arr]) */
+fun fromJson(e: JsonElement): Any? = when (e) {
+    is JsonNull -> null
+    is JsonObject -> e.entries.associateTo(linkedMapOf<String, Any?>()) { (k, v) -> k to fromJson(v) }
+    is JsonArray -> e.map(::fromJson).toMutableList()
+    is JsonPrimitive -> if (e.isString) e.content else e.content.toBooleanStrictOrNull() ?: e.content.toLongOrNull()?.let { if (it in Int.MIN_VALUE..Int.MAX_VALUE) it.toInt() else it } ?: e.content.toDouble()
+}
+
+/** Die sechs 0.7-Schritte aus dem Beispielpaket (Lektion 3, ohne Abfrage) */
+fun steps07(): MutableList<Any?> {
+    val pack = fromJson(kotlinx.serialization.json.Json.parseToJsonElement(File(repoRoot, "app/src/main/assets/content/sample/demo.json").readText()))
+    return pack.obj()["lessons"].list().map { it.obj() }.first { it["index"] == 2 }["steps"].list().filter { it.obj()["type"] != "quiz" }.toMutableList()
 }
 
 /** Lektion mit allen vier 0.5-Schritten als JSON-Schritte */

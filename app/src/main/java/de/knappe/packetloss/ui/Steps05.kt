@@ -38,30 +38,31 @@ import de.knappe.packetloss.kernel.Subnet
 import kotlin.math.roundToInt
 
 @Composable
-private fun Header(tag: String, step: LessonStep, color: Color) {
+internal fun Header(tag: String, step: LessonStep, color: Color) {
     Tag2(tag, color)
     step.title?.let { H2(it) }
     step.lead?.let { Lead(it) }
 }
 
+/** Erklärung nach dem Lösen; [title] „lösung“, wenn sie per „Lösung zeigen“ eingesetzt wurde */
 @Composable
-private fun Explain(text: String?) {
+internal fun Explain(text: String?, title: String = "✓ richtig") {
     val p = pal
     if (text.isNullOrEmpty()) return
     Column(Modifier.fillMaxWidth().background(p.okSoft, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("✓ richtig", style = mono(13f, FontWeight.SemiBold, p.ok))
+        Text(title, style = mono(13f, FontWeight.SemiBold, p.ok))
         Text(inline(text), style = sans(14f, color = p.ink2))
     }
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     val p = pal
     Text(text, style = sans(14f, color = p.bad), modifier = Modifier.fillMaxWidth().background(p.badSoft, RoundedCornerShape(10.dp)).padding(14.dp))
 }
 
 @Composable
-private fun SmallBtn(label: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
+internal fun SmallBtn(label: String, desc: String, enabled: Boolean, onClick: () -> Unit) {
     val p = pal
     val shape = RoundedCornerShape(8.dp)
     Box(
