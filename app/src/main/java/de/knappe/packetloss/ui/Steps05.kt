@@ -80,32 +80,53 @@ fun SortView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val texts = step.items!!.associate { it.id!! to it.text!! }
     Header("entdecken · reihenfolge", step, color)
-    Note(if (S.sortDone) "Alles in der richtigen Reihenfolge." else "Tippe einen Eintrag an und verschiebe ihn mit den Pfeilen.")
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        S.sortOrder.forEachIndexed { i, id ->
-            val sel = S.sortSel == i
-            val wrong = S.sortWrong?.contains(i) == true
-            val right = S.sortDone || (S.sortWrong != null && !wrong)
-            val (bg, border) = when {
-                right -> p.okSoft to p.ok
-                wrong -> p.badSoft to p.bad
-                sel -> p.surface to color
-                else -> p.surface to p.line2
+    Note(if (S.sortDone) "Alles in der richtigen Reihenfolge." else "Tippe einen Eintrag an und verschiebe ihn mit den Pfeilen, oder halte ihn kurz und ziehe ihn an die richtige Stelle.")
+    val drag = rememberDrag()
+    val from = (drag.item as? String)?.removePrefix("sort:")?.toIntOrNull()
+
+    @Composable
+    fun RowFace(i: Int, id: String, modifier: Modifier, buttons: Boolean) {
+        val sel = S.sortSel == i
+        val wrong = S.sortWrong?.contains(i) == true
+        val right = S.sortDone || (S.sortWrong != null && !wrong)
+        val over = drag.hover == "sortpos:$i" && from != i
+        val (bg, border) = when {
+            over -> color.copy(alpha = 0.14f) to color
+            right -> p.okSoft to p.ok
+            wrong -> p.badSoft to p.bad
+            sel -> p.surface to color
+            else -> p.surface to p.line2
+        }
+        val shape = RoundedCornerShape(10.dp)
+        Row(
+            modifier.fillMaxWidth().background(bg, shape).border(if (sel || right || wrong || over) 2.dp else 1.dp, border, shape)
+                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text("${i + 1}", style = mono(13f, color = p.muted), modifier = Modifier.width(18.dp))
+            Text(inline(texts[id] ?: ""), style = sans(15f, color = p.ink), modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+            if (buttons && sel && !S.sortDone) {
+                SmallBtn("↑", "nach oben", i > 0) { S.sortMove(i, -1) }
+                SmallBtn("↓", "nach unten", i < S.sortOrder.size - 1) { S.sortMove(i, 1) }
             }
-            val shape = RoundedCornerShape(10.dp)
-            Row(
-                Modifier.fillMaxWidth().background(bg, shape).border(if (sel || right || wrong) 2.dp else 1.dp, border, shape)
+        }
+    }
+
+    DragHost(drag) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            S.sortOrder.forEachIndexed { i, id ->
+                val sel = S.sortSel == i
+                val wrong = S.sortWrong?.contains(i) == true
+                val right = S.sortDone || (S.sortWrong != null && !wrong)
+                RowFace(i, id, Modifier
+                    .dropTarget(drag, "sortpos:$i")
+                    .dragSource(drag, "sort:$i", enabled = !S.sortDone,
+                        accept = { it != "sortpos:$i" },
+                        onDrop = { t -> S.sortDrop(i, (t as String).removePrefix("sortpos:").toInt()) },
+                        ghost = { RowFace(i, id, Modifier, buttons = false) })
                     .clickable(enabled = !S.sortDone, role = Role.Button) { S.sortSelect(i) }
-                    .semantics { selected = sel; stateDescription = if (right) "richtig" else if (wrong) "falsch" else "" }
-                    .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Text("${i + 1}", style = mono(12f, color = p.faint), modifier = Modifier.width(16.dp))
-                Text(inline(texts[id] ?: ""), style = sans(15f, color = p.ink), modifier = Modifier.weight(1f).padding(vertical = 6.dp))
-                if (sel && !S.sortDone) {
-                    SmallBtn("↑", "nach oben", i > 0) { S.sortMove(i, -1) }
-                    SmallBtn("↓", "nach unten", i < S.sortOrder.size - 1) { S.sortMove(i, 1) }
-                }
+                    .semantics { selected = sel; stateDescription = if (right) "richtig" else if (wrong) "falsch" else "" },
+                    buttons = true)
             }
         }
     }
@@ -124,18 +145,28 @@ fun MatchView(S: SessionModel, step: LessonStep, color: Color) {
     val pairs = step.pairs!!
     val num = pairs.withIndex().associate { (i, x) -> x.id to i + 1 }
     Header("entdecken · zuordnen", step, color)
-    Note(if (S.matchDone) "Alle Paare stimmen." else "Tippe links einen Begriff an, dann rechts den passenden. Nochmal antippen löst ein Paar.")
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (x in pairs) {
-                val linked = x.id in S.matchLinks
-                MatchCell(x.left, if (linked) num[x.id] else null, S.matchSel == x.id, S.matchDone, color) { S.matchTapLeft(x.id) }
+    Note(if (S.matchDone) "Alle Paare stimmen." else "Tippe links einen Begriff an, dann rechts den passenden, oder ziehe den rechten auf den linken (kurz halten). Nochmal antippen löst ein Paar.")
+    val drag = rememberDrag()
+    DragHost(drag) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (x in pairs) {
+                    val linked = x.id in S.matchLinks
+                    MatchCell(x.left, if (linked) num[x.id] else null, S.matchSel == x.id, S.matchDone, color,
+                        target = drag.active, over = drag.hover == "ml:${x.id}",
+                        modifier = Modifier.dropTarget(drag, "ml:${x.id}")) { S.matchTapLeft(x.id) }
+                }
             }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (pid in S.matchRight) {
-                val owner = S.matchLinks.entries.firstOrNull { it.value == pid }?.key
-                MatchCell(pairs.first { it.id == pid }.right, owner?.let { num[it] }, false, S.matchDone, color) { S.matchTapRight(pid) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (pid in S.matchRight) {
+                    val owner = S.matchLinks.entries.firstOrNull { it.value == pid }?.key
+                    val text = pairs.first { it.id == pid }.right
+                    MatchCell(text, owner?.let { num[it] }, false, S.matchDone, color,
+                        modifier = Modifier.dragSource(drag, "mr:$pid", enabled = !S.matchDone,
+                            accept = { it != "ml:$owner" },
+                            onDrop = { t -> S.matchDrop((t as String).removePrefix("ml:"), pid) },
+                            ghost = { MatchFace(text, owner?.let { num[it] }, false, false, color) })) { S.matchTapRight(pid) }
+                }
             }
         }
     }
@@ -146,20 +177,33 @@ fun MatchView(S: SessionModel, step: LessonStep, color: Color) {
 }
 
 @Composable
-private fun MatchCell(text: String, n: Int?, sel: Boolean, done: Boolean, color: Color, onClick: () -> Unit) {
+private fun MatchCell(
+    text: String, n: Int?, sel: Boolean, done: Boolean, color: Color,
+    target: Boolean = false, over: Boolean = false, modifier: Modifier = Modifier, onClick: () -> Unit,
+) {
+    MatchFace(text, n, sel, done, color, target, over,
+        modifier.clickable(enabled = !done, role = Role.Button, onClick = onClick)
+            .semantics { selected = sel; stateDescription = if (n != null) "Paar $n" else "" })
+}
+
+/** Aussehen einer Zuordnungs-Zelle; [target]/[over]: mögliches bzw. Ziel unter dem Finger beim Ziehen */
+@Composable
+private fun MatchFace(
+    text: String, n: Int?, sel: Boolean, done: Boolean, color: Color,
+    target: Boolean = false, over: Boolean = false, modifier: Modifier = Modifier,
+) {
     val p = pal
     val shape = RoundedCornerShape(10.dp)
-    val border = when { done -> p.ok; sel -> color; n != null -> color.copy(alpha = 0.6f); else -> p.line2 }
+    val border = when { done -> p.ok; over || sel -> color; target -> color.copy(alpha = 0.55f); n != null -> color.copy(alpha = 0.6f); else -> p.line2 }
+    val bg = when { done -> p.okSoft; over -> color.copy(alpha = 0.14f); else -> p.surface }
     Row(
-        Modifier.fillMaxWidth().background(if (done) p.okSoft else p.surface, shape).border(if (sel || done) 2.dp else 1.dp, border, shape)
-            .clickable(enabled = !done, role = Role.Button, onClick = onClick)
-            .semantics { selected = sel; stateDescription = if (n != null) "Paar $n" else "" }
+        modifier.fillMaxWidth().background(bg, shape).border(if (sel || done || over || target) 2.dp else 1.dp, border, shape)
             .padding(horizontal = 10.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(text, style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
-        if (n != null) Box(Modifier.size(20.dp).background(if (done) p.ok else color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
-            Text("$n", style = mono(11f, FontWeight.SemiBold, p.surface, lh = 1f))
+        if (n != null) Box(Modifier.size(22.dp).background(if (done) p.ok else color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+            Text("$n", style = mono(13f, FontWeight.SemiBold, p.surface, lh = 1f))
         }
     }
 }
