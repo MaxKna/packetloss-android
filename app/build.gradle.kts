@@ -13,9 +13,9 @@ android {
         applicationId = "de.knappe.packetloss"
         minSdk = 26
         targetSdk = 35
-        versionCode = 6
+        versionCode = 7
         // Gleiche Versionsreihe wie iOS und Web, weil minApp in den Inhalten dagegen geprüft wird
-        versionName = "0.8.1"
+        versionName = "0.8.2"
     }
 
     buildTypes {

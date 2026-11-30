@@ -9,6 +9,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -52,39 +55,39 @@ fun SettingsView() {
     val sample = E.C.sample
     TabPage("settings") {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Eyebrow("${Fmt.int(E.state.xp)} xp gesamt · tagesziel ${Engine.GOAL} xp")
+            Eyebrow("${Fmt.int(E.state.xp)} XP gesamt · Tagesziel ${Engine.GOAL} XP")
             H1("Einstellungen")
         }
         if (E.C.langs.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label2("programmiersprachen")
+                Label2("Programmiersprachen")
                 Note("Code erscheint in den Sprachen, die du auswählst. Bei mehreren schaltest du in jeder Aufgabe um. Die Konzepte sind überall gleich. Lektion 01 bis 03 von O-Klassen kommen ohne Code aus.")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (l in E.C.langs) {
                         val on = l.id in E.state.langs
-                        val shape = RoundedCornerShape(8.dp)
-                        Text(l.name, style = mono(13f, color = if (on) p.bg else p.ink),
-                            modifier = Modifier.background(if (on) p.ink else p.surface, shape).border(1.dp, if (on) p.ink else p.line2, shape)
-                                .clickable(role = Role.Checkbox) { langWarn = !E.toggleLang(l.id) }.padding(horizontal = 12.dp, vertical = 7.dp))
+                        val shape = RoundedCornerShape(12.dp)
+                        Text(l.name, style = code(TS.BODY, color = if (on) p.bg else p.ink),
+                            modifier = Modifier.heightIn(min = 48.dp).background(if (on) p.ink else p.surface, shape).border(1.dp, if (on) p.ink else p.line2, shape)
+                                .clickable(role = Role.Checkbox) { langWarn = !E.toggleLang(l.id) }.padding(horizontal = 18.dp, vertical = 12.dp))
                     }
                 }
-                if (langWarn) Text("Mindestens eine Sprache muss ausgewählt bleiben.", style = sans(13f, color = p.bad))
+                if (langWarn) Text("Mindestens eine Sprache muss ausgewählt bleiben.", style = ui(TS.FOOTNOTE, color = p.bad))
             }
         }
         if (sample.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label2("vorschau · o-klassen, lektion 02")
+                Label2("Vorschau · O-Klassen, Lektion 02")
                 Note("Gibt es in der Liste ein Element doppelt? Zwei Schleifen ineinander vergleichen jedes Paar: O(n²).")
                 CodeBlock(sample)
             }
         }
         if (tips.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label2("sprachspezifisch · o-klassen, lektion 04")
+                Label2("Sprachspezifisch · O-Klassen, Lektion 04")
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     for (l in tips) Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(E.C.langName(l).lowercase(), style = mono(11.5f, FontWeight.Medium, p.muted))
-                        Text(inline(E.C.tips[l] ?: ""), style = sans(14f, color = p.ink))
+                        Text(E.C.langName(l), style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
+                        Text(inline(E.C.tips[l] ?: ""), style = ui(TS.BODY, color = p.ink))
                     }
                 }
             }
@@ -93,8 +96,9 @@ fun SettingsView() {
         AddonSection()
         ContentSection()
         BackupSection()
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("debug")
+        // Debug-Elemente nur im Demo-Modus
+        if (E.device.demo) Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Label2("Debug")
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Btn("Tag vorspulen", { E.advanceDay() }, s = BtnStyle.Outline, small = true, full = false)
                 Btn("Zurücksetzen", { confirmReset = true }, s = BtnStyle.Outline, small = true, full = false)
@@ -112,23 +116,24 @@ private fun LearnSection() {
     val E = useE()
     val p = pal
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label2("lernen")
-        Text("Neue Konzepte pro Tag", style = sans(15f, FontWeight.SemiBold, p.ink))
+        Label2("Lernen")
+        Text("Neue Konzepte pro Tag", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
         Note("Ist das Budget erreicht, fragt die App vor einer neuen Lektion nach. Weiterlernen geht trotzdem. Wiederholungen zählen nicht mit.")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (n in DeviceSettings.BUDGETS) {
                 val on = E.device.budget == n
-                val shape = RoundedCornerShape(8.dp)
-                Text("$n", style = mono(13f, color = if (on) p.bg else p.ink),
-                    modifier = Modifier.background(if (on) p.ink else p.surface, shape).border(1.dp, if (on) p.ink else p.line2, shape)
-                        .clickable(role = Role.RadioButton) { E.setBudget(n) }.padding(horizontal = 14.dp, vertical = 7.dp))
+                val shape = RoundedCornerShape(12.dp)
+                Box(Modifier.widthIn(min = 64.dp).heightIn(min = 48.dp).background(if (on) p.ink else p.surface, shape).border(1.dp, if (on) p.ink else p.line2, shape)
+                    .clickable(role = Role.RadioButton) { E.setBudget(n) }.padding(horizontal = 18.dp, vertical = 12.dp), contentAlignment = Alignment.Center) {
+                    Text("$n", style = code(TS.BODY, color = if (on) p.bg else p.ink))
+                }
             }
         }
         Card(Modifier.clickable(role = Role.Switch) { E.setDemo(!E.device.demo) }) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Demo-Modus", style = sans(15f, FontWeight.SemiBold, p.ink))
-                    Text("Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.", style = sans(13f, color = p.ink2))
+                    Text("Demo-Modus", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+                    Text("Unbegrenzt neue Lektionen, zum Ausprobieren und Vorführen.", style = ui(TS.CALLOUT, color = p.ink2))
                 }
                 Switch(E.device.demo, { E.setDemo(it) }, colors = SwitchDefaults.colors(
                     checkedTrackColor = p.accent, checkedThumbColor = Color.White, checkedBorderColor = p.accent,
@@ -149,13 +154,13 @@ private fun ShowcaseList() {
     val items = Showcase.items(E.C).map { it.first }
     if (items.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Schritttypen ansehen", style = sans(15f, FontWeight.SemiBold, p.ink))
+        Text("Schritttypen ansehen", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            val shape = RoundedCornerShape(8.dp)
+            val shape = RoundedCornerShape(12.dp)
             val pill = @Composable { label: String, onClick: () -> Unit ->
-                Text(label, style = mono(13f, color = p.ink),
-                    modifier = Modifier.background(p.surface, shape).border(1.dp, p.line2, shape)
-                        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp))
+                Text(label, style = ui(TS.CALLOUT, FontWeight.Medium, p.ink),
+                    modifier = Modifier.heightIn(min = 48.dp).background(p.surface, shape).border(1.dp, p.line2, shape)
+                        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 13.dp))
             }
             pill("Alle nacheinander") { E.startShowcase() }
             for (it in items) pill(it.label) { E.startShowcase(it.type) }
@@ -171,7 +176,7 @@ private fun AddonSection() {
     val p = pal
     if (E.C.addons.isEmpty()) return
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label2("add-ons")
+        Label2("Add-ons")
         Note("Add-ons ergänzen Lernpfade um Abschnitte mit Branchen- oder Firmenwissen. Sie erscheinen im Pfad an passender Stelle.")
         for (a in E.C.addons) {
             val on = a.id in E.enabledAddons
@@ -179,10 +184,10 @@ private fun AddonSection() {
             Card(Modifier.clickable(role = Role.Switch) { E.setAddon(a.id, !on) }) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        if (a.brand != null) BrandMark(a, c, 14f)
-                        Text(a.name, style = sans(15f, FontWeight.SemiBold, p.ink))
-                        Text("${a.publisher} · ergänzt ${E.C.path(a.path)?.name ?: a.path} · ${a.sections.size} abschnitte", style = mono(11.5f, color = p.muted))
-                        Text(a.desc, style = sans(13f, color = p.ink2))
+                        if (a.brand != null) BrandMark(a, c, 15f)
+                        Text(a.name, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+                        Text("${a.publisher} · ergänzt ${E.C.path(a.path)?.name ?: a.path} · ${a.sections.size} Abschnitte", style = ui(TS.FOOTNOTE, color = p.muted))
+                        Text(a.desc, style = ui(TS.CALLOUT, color = p.ink2))
                     }
                     Switch(on, { E.setAddon(a.id, it) }, colors = SwitchDefaults.colors(
                         checkedTrackColor = c, checkedThumbColor = Color.White, checkedBorderColor = c,
@@ -202,13 +207,13 @@ private fun ContentSection() {
     val C = E.C
     val rejected = C.rejected.entries.sortedBy { it.key }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label2("inhalte")
-        Text("android-app ${BuildConfig.VERSION_NAME}", style = mono(12f, color = p.muted))
+        Label2("Inhalte")
+        Text("Android-App ${BuildConfig.VERSION_NAME}", style = ui(TS.FOOTNOTE, color = p.muted))
         for (s in C.sources) {
-            Text("${if (s.isSample) "beispielinhalt" else s.id} v${s.version} · mit der app ausgeliefert · ${s.packs} ${if (s.packs == 1) "paket" else "pakete"}",
-                style = mono(12f, color = p.muted))
+            Text("${if (s.isSample) "Beispielinhalt" else s.id} v${s.version} · mit der App ausgeliefert · ${s.packs} ${if (s.packs == 1) "Paket" else "Pakete"}",
+                style = ui(TS.FOOTNOTE, color = p.muted))
         }
-        for ((id, reason) in rejected) Text("$id nicht geladen · ${reason.lowercase()}", style = mono(12f, color = p.bad))
+        for ((id, reason) in rejected) Text("$id nicht geladen · $reason", style = ui(TS.FOOTNOTE, color = p.bad))
         Note("Neue Inhalte kommen mit der nächsten App-Version.")
     }
 }
@@ -244,13 +249,13 @@ private fun BackupSection() {
         }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label2("sicherung")
+        Label2("Sicherung")
         Note("Der Lernstand liegt nur auf diesem Gerät. Exportiere ihn als Datei, um ihn zu sichern oder auf ein anderes Gerät mitzunehmen. Sicherungen der Webversion lassen sich hier einlesen und umgekehrt.")
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Btn("Exportieren", { exporter.launch("packetloss-sicherung-${LocalDate.now()}.json") }, s = BtnStyle.Outline, small = true, full = false)
             Btn("Importieren", { importer.launch(arrayOf("application/json", "application/octet-stream", "text/plain")) }, s = BtnStyle.Outline, small = true, full = false)
         }
-        msg?.let { (ok, text) -> Text(text, style = sans(13f, color = if (ok) p.muted else p.bad)) }
+        msg?.let { (ok, text) -> Text(text, style = ui(TS.FOOTNOTE, color = if (ok) p.muted else p.bad)) }
     }
     pending?.let { b ->
         ConfirmDialog(

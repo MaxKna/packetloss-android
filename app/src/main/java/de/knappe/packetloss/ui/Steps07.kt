@@ -67,7 +67,7 @@ import kotlin.math.abs
 import kotlin.math.max
 
 /** Titel der Erklärung: selbst gelöst oder Lösung eingesetzt */
-private fun SessionModel.explainTitle() = if (revealed) "lösung" else "✓ richtig"
+private fun SessionModel.explainTitle() = if (revealed) "Lösung gezeigt" else "✓ Richtig"
 
 // MARK: Code-Darstellung
 
@@ -82,12 +82,12 @@ private fun CodeLines(
 ) {
     LocalTick.current // Zeilen lesen den Sitzungszustand
     val p = pal
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Column(Modifier.fillMaxWidth().background(p.codeBg, shape).border(1.dp, p.line, shape)) {
         if (!lang.isNullOrEmpty()) {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 8.dp, end = 12.dp)) {
                 Box(Modifier.weight(1f))
-                Text(lang, style = mono(13f, color = p.muted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
+                Text(lang, style = code(TS.FOOTNOTE, color = p.muted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -96,8 +96,8 @@ private fun CodeLines(
                 Column(Modifier.widthIn(min = minW).width(IntrinsicSize.Max).padding(vertical = if (lang.isNullOrEmpty()) 10.dp else 2.dp)
                     .padding(bottom = if (lang.isNullOrEmpty()) 0.dp else 8.dp)) {
                     for (i in 0 until count) {
-                        Row(row(i).fillMaxWidth().heightIn(min = 26.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}", style = mono(13f, color = p.muted), textAlign = TextAlign.End, modifier = Modifier.width(30.dp))
+                        Row(row(i).fillMaxWidth().heightIn(min = 30.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text("${i + 1}", style = code(TS.FOOTNOTE, color = p.muted), textAlign = TextAlign.End, modifier = Modifier.width(30.dp))
                             Box(Modifier.width(12.dp))
                             line(i)
                         }
@@ -110,7 +110,7 @@ private fun CodeLines(
 
 @Composable
 private fun CodeText(s: String, color: Color = pal.ink, w: FontWeight = FontWeight.Normal) =
-    Text(s, style = mono(13f, w, color, lh = 1.5f), softWrap = false, maxLines = 1)
+    Text(s, style = code(TS.CALLOUT, w, color, lh = 1.5f), softWrap = false, maxLines = 1)
 
 /** Knopf „Lösung zeigen“ im Fuß, links neben dem Hauptknopf */
 @Composable
@@ -131,15 +131,16 @@ fun FillView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val lines = FillCode.parse(step.code!!)
     val order = FillCode.ids(step.code)
-    Header("entdecken · code-lücke", step, color)
+    Header("Entdecken · Code-Lücke", step, color)
     Note(if (S.fillDone) "Alle Lücken stimmen." else "Tippe eine Kachel an, sie füllt die markierte Lücke, oder halte sie kurz und ziehe sie in eine Lücke. Gefüllte Lücke antippen wählt sie aus, nochmal antippen leert sie.")
     val drag = rememberDrag()
 
     @Composable
     fun TileFace(t: String, can: Boolean, modifier: Modifier = Modifier) {
-        val shape = RoundedCornerShape(8.dp)
-        Box(modifier.background(p.surface, shape).border(1.dp, if (can) p.line2 else p.line, shape).padding(horizontal = 12.dp, vertical = 8.dp)) {
-            Text(t, style = mono(14f, FontWeight.Medium, if (can) p.ink else p.muted), softWrap = false)
+        val shape = RoundedCornerShape(10.dp)
+        Box(modifier.heightIn(min = 48.dp).background(p.surface, shape).border(1.dp, if (can) p.line2 else p.line, shape).padding(horizontal = 14.dp, vertical = 12.dp),
+            contentAlignment = Alignment.Center) {
+            Text(t, style = code(TS.BODY, FontWeight.Medium, if (can) p.ink else p.muted), softWrap = false)
         }
     }
 
@@ -223,7 +224,7 @@ fun BuglineView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val lines = CodeText.lines(step.code!!)
     val answer = step.answerLine!!
-    Header("entdecken · fehler finden", step, color)
+    Header("Entdecken · Fehler finden", step, color)
     Note(if (S.bugDone) "Gefunden." else "Tippe die fehlerhafte Zeile an und prüfe.")
     CodeLines(step.lang, lines.size, row = { i ->
         val n = i + 1
@@ -249,7 +250,7 @@ fun BuglineView(S: SessionModel, step: LessonStep, color: Color) {
     if (S.bugDone) {
         step.fix?.let { fix ->
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("So stimmt es:", style = sans(13f, FontWeight.SemiBold, p.ink2))
+                Text("So stimmt es:", style = ui(TS.CALLOUT, FontWeight.SemiBold, p.ink2))
                 CodeLines(null, 1) { CodeText(fix) }
             }
         }
@@ -269,10 +270,10 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
     val f = S.stepFrame
     val frame = frames[f]
     val ask = frame.ask
-    Header("entdecken · schritt für schritt", step, color)
+    Header("Entdecken · Schritt für Schritt", step, color)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (ask != null && f !in S.stepAnswered) "frage" else "geh den code durch", style = mono(12f, color = p.muted), modifier = Modifier.weight(1f))
-        Text("schritt ${f + 1}/${frames.size}", style = mono(12f, color = p.muted))
+        Text(if (ask != null && f !in S.stepAnswered) "Frage" else "Geh den Code durch", style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+        Text("Schritt ${f + 1}/${frames.size}", style = ui(TS.FOOTNOTE, color = p.muted))
     }
     step.code?.let { code ->
         val lines = CodeText.lines(code)
@@ -287,7 +288,7 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
         }
     }
     val hasStack = frames.any { it.stack != null }
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Column(Modifier.weight(1f).background(p.surface, shape).border(1.dp, p.line, shape).padding(horizontal = 14.dp, vertical = 4.dp)) {
             step.vars!!.forEachIndexed { k, v ->
@@ -298,9 +299,9 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp).semantics(mergeDescendants = true) {
                     stateDescription = if (asked) "gesucht" else if (changed) "geändert" else ""
                 }, verticalAlignment = Alignment.CenterVertically) {
-                    Text(v, style = mono(14f, color = p.muted), modifier = Modifier.weight(1f))
+                    Text(v, style = code(TS.CALLOUT, color = p.muted), modifier = Modifier.weight(1f))
                     val bg = when { asked -> color.copy(alpha = 0.14f); changed -> p.warnSoft; else -> Color.Transparent }
-                    Text((if (changed) "● " else "") + shown, style = mono(15f, if (changed || asked) FontWeight.SemiBold else FontWeight.Medium,
+                    Text((if (changed) "● " else "") + shown, style = code(TS.BODY, if (changed || asked) FontWeight.SemiBold else FontWeight.Medium,
                         if (asked) color else if (changed) p.warn else p.ink),
                         modifier = Modifier.background(bg, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 2.dp))
                 }
@@ -310,11 +311,11 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
         if (hasStack) {
             Column(Modifier.width(IntrinsicSize.Max).widthIn(min = 96.dp).background(p.sunk, shape).padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("stapel", style = mono(11f, color = p.muted))
+                Text("Stapel", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
                 val st = frame.stack.orEmpty()
-                if (st.isEmpty()) Text("leer", style = mono(12f, color = p.faint))
+                if (st.isEmpty()) Text("leer", style = ui(TS.FOOTNOTE, color = p.muted))
                 st.asReversed().forEachIndexed { k, s ->
-                    Text(s, style = mono(12.5f, if (k == 0) FontWeight.SemiBold else FontWeight.Normal, p.ink), softWrap = false,
+                    Text(s, style = code(TS.FOOTNOTE, if (k == 0) FontWeight.SemiBold else FontWeight.Normal, p.ink), softWrap = false,
                         modifier = Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(5.dp))
                             .border(1.dp, if (k == 0) color else p.line, RoundedCornerShape(5.dp)).padding(horizontal = 8.dp, vertical = 4.dp)
                             .semantics { if (k == 0) stateDescription = "oben" })
@@ -322,11 +323,11 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
             }
         }
     }
-    frame.text?.let { InfoPanel { Text(inline(it), style = sans(14f, color = p.ink2)) } }
+    frame.text?.let { InfoPanel { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) } }
     if (ask != null) {
         val answered = f in S.stepAnswered
-        Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Welchen Wert hat ${ask.variable} jetzt?", style = sans(15f, FontWeight.SemiBold, p.ink))
+        Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("Welchen Wert hat ${ask.variable} jetzt?", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (o in ask.options) {
                     val wrong = o in S.stepWrong
@@ -334,21 +335,22 @@ fun StepperView(S: SessionModel, step: LessonStep, color: Color) {
                     val pill = RoundedCornerShape(99.dp)
                     val (bg, border) = when { right -> p.okSoft to p.ok; wrong -> p.badSoft to p.bad; else -> p.surface to p.line2 }
                     Box(
-                        Modifier.background(bg, pill).border(if (right || wrong) 2.dp else 1.dp, border, pill)
+                        Modifier.heightIn(min = 48.dp).background(bg, pill).border(if (right || wrong) 2.dp else 1.dp, border, pill)
                             .clickable(enabled = !answered && !wrong, role = Role.Button) { S.stepPick(o) }
                             .semantics { contentDescription = "${ask.variable} = $o"; stateDescription = if (right) "richtig" else if (wrong) "falsch" else "" }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(o + (if (right) " ✓" else if (wrong) " ✗" else ""), style = mono(14f, FontWeight.Medium, if (right) p.ok else if (wrong) p.bad else p.ink))
+                        Text(o + (if (right) " ✓" else if (wrong) " ✗" else ""), style = code(TS.BODY, FontWeight.Medium, if (right) p.ok else if (wrong) p.bad else p.ink))
                     }
                 }
             }
             when {
                 answered -> {
-                    Text(if (f in S.stepRevealed) "Lösung: ${ask.variable} = ${ask.answer}" else "✓ richtig", style = mono(13f, FontWeight.SemiBold, p.ok))
-                    ask.why?.let { Text(inline(it), style = sans(14f, color = p.ink2)) }
+                    Text(if (f in S.stepRevealed) "Lösung: ${ask.variable} = ${ask.answer}" else "✓ Richtig", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
+                    ask.why?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
                 }
-                S.stepWrong.isNotEmpty() -> Text("Noch nicht – rechne die Zeile nach.", style = sans(14f, color = p.bad))
+                S.stepWrong.isNotEmpty() -> Text("Noch nicht – rechne die Zeile nach.", style = ui(TS.BODY, color = p.bad))
             }
             if (S.canReveal) Btn("Lösung zeigen", { S.reveal() }, s = BtnStyle.Outline, small = true, full = false)
         }
@@ -377,11 +379,12 @@ fun GitGraphCanvas(g: GitGraph, color: Color, small: Boolean = false) {
     val lanes = GitLayout.lanes(g)
     val laneCols = lanes.indices.map { laneColor(it, color) }
     val labels = GitLayout.labels(g)
-    val laneLabelStyle = mono(11f * k, color = p.muted)
-    val idStyle = mono(12f * k, FontWeight.SemiBold, p.ink)
-    val msgStyle = mono(10f * k, color = p.muted)
-    val pillStyle = mono(10.5f * k, FontWeight.Medium, p.ink)
-    val headPillStyle = mono(10.5f * k, FontWeight.SemiBold, p.surface)
+    // Feste Geometrie: Beschriftungen wachsen nicht mit der Schriftgröße
+    val laneLabelStyle = diagram(11f * k, color = p.muted)
+    val idStyle = diagram(12f * k, FontWeight.SemiBold, p.ink)
+    val msgStyle = diagram(10f * k, color = p.muted)
+    val pillStyle = diagram(10.5f * k, FontWeight.Medium, p.ink)
+    val headPillStyle = diagram(10.5f * k, FontWeight.SemiBold, p.surface)
     with(d) {
         val labelW = lanes.maxOf { tm.measure(it, laneLabelStyle).size.width }.toFloat() + 14.dp.toPx()
         val colW = 54.dp.toPx() * k
@@ -458,7 +461,7 @@ private fun Commands(cmds: List<String>) {
     val shape = RoundedCornerShape(10.dp)
     Box(Modifier.fillMaxWidth().background(p.codeBg, shape).border(1.dp, p.line, shape).horizontalScroll(rememberScrollState())) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            for (c in cmds) Text("$ $c", style = mono(13f, FontWeight.Medium, p.ink, lh = 1.6f), softWrap = false)
+            for (c in cmds) Text("$ $c", style = code(TS.CALLOUT, FontWeight.Medium, p.ink, lh = 1.6f), softWrap = false)
         }
     }
 }
@@ -467,20 +470,20 @@ private fun Commands(cmds: List<String>) {
 fun GitView(S: SessionModel, step: LessonStep, color: Color) {
     LocalTick.current
     val p = pal
-    Header("entdecken · git-graph", step, color)
+    Header("Entdecken · Git-Graph", step, color)
     val opts = step.options
     if (opts == null) {
-        Text(if (S.gitDone) "nachher" else "vorher", style = mono(12f, color = p.muted))
+        Text(if (S.gitDone) "Nachher" else "Vorher", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
         Crossfade(S.gitDone, animationSpec = tween(350), label = "gitgraph") { done ->
             GitGraphCanvas(if (done) step.after!! else step.before!!, color)
         }
         Commands(step.commands!!)
-        if (S.gitDone) Explain(step.explain ?: "", "✓ ausgeführt")
+        if (S.gitDone) Explain(step.explain ?: "", "✓ Ausgeführt")
         else Note("Tippe auf „Ausführen“ und sieh, was der Befehl am Graphen ändert.")
         step.note?.let { Callout(it) }
         return
     }
-    Text("vorher", style = mono(12f, color = p.muted))
+    Text("Vorher", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
     GitGraphCanvas(step.before!!, color)
     Commands(step.commands!!)
     Note(if (S.gitDone) "Richtig vorhergesagt." else "Wie sieht der Graph danach aus? Wähle eine Karte.")
@@ -501,9 +504,9 @@ fun GitView(S: SessionModel, step: LessonStep, color: Color) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text("Option ${i + 1}" + (if (right) " ✓" else if (wrong) " ✗" else ""),
-                style = mono(12f, FontWeight.SemiBold, if (right) p.ok else if (wrong) p.bad else if (sel) color else p.muted))
+                style = ui(TS.FOOTNOTE, FontWeight.SemiBold, if (right) p.ok else if (wrong) p.bad else if (sel) color else p.muted))
             GitGraphCanvas(o.graph, color, small = true)
-            if (wrong) o.why?.let { Text(inline(it), style = sans(14f, color = p.bad)) }
+            if (wrong) o.why?.let { Text(inline(it), style = ui(TS.BODY, color = p.bad)) }
         }
     }
     if (S.gitDone) Explain(step.explain ?: "", S.explainTitle())
@@ -532,7 +535,7 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
     val fixed = step.fixed.orEmpty().toSet()
     val idx = actors.withIndex().associate { (i, a) -> a.id to i }
     fun label(id: String) = actors.firstOrNull { it.id == id }?.label ?: id
-    Header("entdecken · ablaufdiagramm", step, color)
+    Header("Entdecken · Ablaufdiagramm", step, color)
     Note(if (S.seqDone) "Die Reihenfolge stimmt." else "Tippe die Nachrichten der Reihe nach an, oder halte eine kurz und ziehe sie auf einen Platz. Eine gelegte Nachricht antippen nimmt sie zurück.")
     val slots = S.seqSlots(step)
     val shape = RoundedCornerShape(12.dp)
@@ -545,11 +548,11 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
         val m = msgs[id]!!
         val sh = RoundedCornerShape(10.dp)
         Column(
-            modifier.fillMaxWidth().background(p.surface, sh).border(1.dp, p.line2, sh).padding(horizontal = 12.dp, vertical = 9.dp),
+            modifier.fillMaxWidth().heightIn(min = 48.dp).background(p.surface, sh).border(1.dp, p.line2, sh).padding(horizontal = 14.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Text(m.text, style = sans(14.5f, color = p.ink))
-            Text("${label(m.from)} → ${label(m.to)}", style = mono(13f, color = p.muted))
+            Text(m.text, style = ui(TS.BODY, color = p.ink))
+            Text("${label(m.from)} → ${label(m.to)}", style = ui(TS.FOOTNOTE, color = p.muted))
         }
     }
 
@@ -571,7 +574,7 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
                 Column {
                     Row(Modifier.fillMaxWidth()) {
                         for (a in actors) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                            Text(a.label, style = sans(13f, FontWeight.SemiBold, p.ink), textAlign = TextAlign.Center, maxLines = 2,
+                            Text(a.label, style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.ink), textAlign = TextAlign.Center, maxLines = 2,
                                 modifier = Modifier.padding(horizontal = 4.dp).background(p.sunk, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
                         }
                     }
@@ -607,14 +610,14 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
                                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
                                 } else arrow(xs[idx[m.from]!!], xs[idx[m.to]!!], y, col)
                             }
-                            Text(if (S.seqDone) "✓" else "${i + 1}", style = mono(13f, FontWeight.SemiBold, if (S.seqDone) p.ok else p.muted),
+                            Text(if (S.seqDone) "✓" else "${i + 1}", style = code(TS.FOOTNOTE, FontWeight.SemiBold, if (S.seqDone) p.ok else p.muted),
                                 modifier = Modifier.padding(start = 6.dp, top = 4.dp))
                             if (m != null) {
                                 val a = xDp(idx[m.from]!!)
                                 val b = xDp(idx[m.to]!!)
                                 val span = max(abs((a - b).value), 170f).dp.coerceAtMost(wDp - 24.dp)
                                 val left = (((a + b) / 2) - span / 2).coerceIn(20.dp, max(20f, (wDp - span).value).dp)
-                                Text(m.text, style = sans(13f, FontWeight.Medium, if (isFixed) p.muted else p.ink, lh = 1.25f), textAlign = TextAlign.Center,
+                                Text(m.text, style = ui(TS.FOOTNOTE, FontWeight.Medium, if (isFixed) p.muted else p.ink, lh = 1.25f), textAlign = TextAlign.Center,
                                     modifier = Modifier.offset(x = left).width(span).padding(top = 4.dp, bottom = 16.dp))
                             }
                         }
@@ -631,8 +634,8 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
                             .border(2.dp, if (over) color else color.copy(alpha = 0.55f), sh).padding(8.dp) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("vorrat", style = mono(13f, color = p.muted))
-                    if (S.seqRest.isEmpty()) Text("hier ablegen", style = sans(13f, color = p.muted))
+                    Text("Vorrat", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
+                    if (S.seqRest.isEmpty()) Text("Hier ablegen", style = ui(TS.FOOTNOTE, color = p.muted))
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (id in S.seqRest) {
                             val m = msgs[id]!!
@@ -663,11 +666,11 @@ fun EstimateView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val dec = Estimator.decimals(step)
     fun fmt(v: Double) = Fmt.num(v, dec) + (step.unit?.let { " $it" } ?: "")
-    Header("entdecken · schätzen", step, color)
+    Header("Entdecken · Schätzen", step, color)
     step.prompt?.let {
-        Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("frage", style = mono(12f, color = color))
-            Text(it, style = sans(16f, FontWeight.SemiBold, p.ink))
+        Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("Frage", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color))
+            Text(it, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
         }
     }
     val v = S.estValue
@@ -682,13 +685,13 @@ fun EstimateView(S: SessionModel, step: LessonStep, color: Color) {
         )
         SmallBtn("+", "größer", !S.estDone && v < step.max!!) { S.estNudge(1) }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 44.dp)) {
-        Text(Fmt.num(step.min!!, dec), style = mono(11.5f, color = p.muted), modifier = Modifier.weight(1f))
-        Text((if (Estimator.isLog(step)) "log · " else "") + Fmt.num(step.max!!, dec), style = mono(11.5f, color = p.muted))
+    Row(Modifier.fillMaxWidth().padding(horizontal = 56.dp)) {
+        Text(Fmt.num(step.min!!, dec), style = code(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+        Text((if (Estimator.isLog(step)) "log · " else "") + Fmt.num(step.max!!, dec), style = code(TS.FOOTNOTE, color = p.muted))
     }
     when {
         S.estDone -> {
-            Text("Genau: ${fmt(step.answerNum!!)}", style = sans(15f, FontWeight.SemiBold, p.ok))
+            Text("Genau: ${fmt(step.answerNum!!)}", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
             Explain(step.explain ?: "", S.explainTitle())
         }
         S.estVerdict == 1 -> Hint("↓ Zu hoch")

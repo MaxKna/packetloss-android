@@ -70,8 +70,13 @@ fun CoursesView() {
 @Composable
 private fun BackLink(text: String) {
     val E = useE()
-    Text("← $text", style = mono(12.5f, color = pal.muted),
-        modifier = Modifier.clickable(role = Role.Button) { E.setCoursesPath(E.coursesPath.dropLast(1)) }.padding(vertical = 4.dp))
+    Row(
+        Modifier.heightIn(min = 48.dp).clickable(role = Role.Button) { E.setCoursesPath(E.coursesPath.dropLast(1)) },
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        LineIcon(Icons.chevronLeft, pal.muted, Modifier.size(20.dp), 2f)
+        Text(text, style = ui(TS.CALLOUT, FontWeight.Medium, pal.muted))
+    }
 }
 
 @Composable
@@ -79,7 +84,7 @@ private fun PathList() {
     val E = useE()
     TabPage("list") {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Eyebrow("${E.paths.size} lernpfade · ${E.paths.flatMap { it.sections }.toSet().size} abschnitte")
+            Eyebrow("${E.paths.size} Lernpfade · ${E.paths.flatMap { it.sections }.toSet().size} Abschnitte")
             H1("Lernpfade")
             Lead("Jeder Pfad ist eine empfohlene Reihenfolge. Jeden Abschnitt kannst du auch einzeln starten.", pal.muted)
         }
@@ -116,19 +121,19 @@ private fun PathTile(P: LearningPath, modifier: Modifier) {
         Box(Modifier.fillMaxWidth().height(92.dp).background(c.copy(alpha = 0.08f))) {
             Illo(P.art, c, Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 16.dp))
             if (home) {
-                Text("● startseite", style = mono(10.5f, FontWeight.Medium, c),
+                Text("Startseite", style = code(TS.FOOTNOTE, FontWeight.Medium, c),
                     modifier = Modifier.padding(8.dp).background(p.surface.copy(alpha = 0.85f), RoundedCornerShape(99.dp)).padding(horizontal = 7.dp, vertical = 3.dp))
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(c.copy(alpha = 0.18f)))
         Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(P.name, style = sans(15.5f, FontWeight.SemiBold, p.ink, lh = 1.3f, ls = (-0.2f).sp2()), minLines = 2)
-            Text("${P.sections.size} abschnitte · ${Fmt.dur(total)}", style = mono(11.5f, color = p.muted))
+            Text(P.name, style = ui(TS.BODY, FontWeight.SemiBold, p.ink, lh = 1.3f), minLines = 2)
+            Text("${P.sections.size} Abschnitte · ${Fmt.dur(total)}", style = ui(TS.FOOTNOTE, color = p.muted))
             Box(Modifier.padding(top = 2.dp)) { Segs(P) }
             when {
-                active != null -> Text("weiter: ${E.C.section(active).name.lowercase()} →", style = mono(11.5f, color = c), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                done > 0 -> Text("$done von ${P.sections.size} fertig", style = mono(11.5f, color = p.muted), maxLines = 1)
-                else -> Text("noch nicht begonnen", style = mono(11.5f, color = p.faint), maxLines = 1)
+                active != null -> Text("Weiter: ${E.C.section(active).name}", style = ui(TS.FOOTNOTE, FontWeight.Medium, c), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                done > 0 -> Text("$done von ${P.sections.size} fertig", style = ui(TS.FOOTNOTE, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else -> Text("Noch nicht begonnen", style = ui(TS.FOOTNOTE, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }
@@ -151,18 +156,18 @@ private fun PathDetail(pid: String, key: String) {
     val c = p.tint(pathTint(P.color))
     val total = P.sections.sumOf { E.C.section(it).minutes }
     TabPage(key) {
-        BackLink("lernpfade")
+        BackLink("Lernpfade")
         Hero(P.art, c) {
-            Eyebrow("pfad/${P.id}")
-            H1(P.name, big = true)
+            H1(P.name)
             Lead(P.desc)
-            Text("${P.sections.size} abschnitte · ${Fmt.dur(total)}", style = mono(12f, color = p.muted))
+            Text("${P.sections.size} Abschnitte · ${Fmt.dur(total)}", style = ui(TS.FOOTNOTE, color = p.muted))
             Segs(P)
-            if (E.state.path == pid) Text("● auf deiner startseite", style = mono(12f, color = c))
+            if (E.state.path == pid) Text("Auf deiner Startseite", style = ui(TS.FOOTNOTE, FontWeight.Medium, c))
             else Btn("Auf die Startseite", { E.setHomePath(pid) }, s = BtnStyle.Outline, small = true, full = false)
         }
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("abschnitte · empfohlene reihenfolge, jeder einzeln startbar")
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Label2("Abschnitte")
+            Note("Empfohlene Reihenfolge. Jeden Abschnitt kannst du auch einzeln starten.")
             Column {
                 P.sections.forEachIndexed { i, sid ->
                     SectionRow(sid, i, P)
@@ -182,10 +187,10 @@ private fun StatusText(sid: String) {
     val (t, c) = when {
         st == "done" -> "fertig" to p.ok
         st == "active" -> "aktiv" to p.tint(E.colorOf(sid))
-        s.soon -> if (sid in E.state.watch) "vorgemerkt" to p.warn else "bald" to p.faint
+        s.soon -> if (sid in E.state.watch) "vorgemerkt" to p.warn else "bald" to p.muted
         else -> "verfügbar" to p.ink
     }
-    Text(t, style = mono(12f, color = c), maxLines = 1)
+    Text(t.sentenceCased(), style = ui(TS.FOOTNOTE, FontWeight.Medium, c), maxLines = 1)
 }
 
 @Composable
@@ -201,12 +206,12 @@ private fun SectionRow(sid: String, idx: Int, P: LearningPath) {
         Modifier.fillMaxWidth().clickable(role = Role.Button) { E.setCoursesPath(E.coursesPath + Route.Sec(sid)) }.padding(vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Text("§${Fmt.pad(idx + 1)}", style = mono(12f, color = c), modifier = Modifier.width(36.dp).padding(top = 3.dp))
+        Text("§${Fmt.pad(idx + 1)}", style = code(TS.FOOTNOTE, color = c), modifier = Modifier.width(36.dp).padding(top = 3.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (addon != null) AddonBadge(addon, c)
-            Text(s.name, style = sans(16f, FontWeight.SemiBold, if (soon) p.muted else p.ink))
-            Text("${s.sub} · ${s.lessons.size} lektionen" + (if (others.isNotEmpty()) " · auch in ${others.joinToString(", ") { it.short }}" else ""),
-                style = sans(13f, color = p.muted))
+            Text(s.name, style = ui(TS.HEADLINE, FontWeight.SemiBold, if (soon) p.muted else p.ink))
+            Text("${s.sub} · ${s.lessons.size} Lektionen" + (if (others.isNotEmpty()) " · auch in ${others.joinToString(", ") { it.short }}" else ""),
+                style = ui(TS.CALLOUT, color = p.muted))
         }
         Box(Modifier.padding(top = 3.dp)) { StatusText(sid) }
     }
@@ -228,36 +233,36 @@ private fun SectionDetail(sid: String, key: String) {
     val others = E.pathsOf(sid).filter { it.id != P.id }
     val addon = E.C.addonOf(sid)
     TabPage(key) {
-        BackLink(P.name.lowercase())
+        BackLink(P.name)
         if (addon?.brand != null) BrandBanner(addon)
         Hero(s.art, c) {
-            Eyebrow("§${Fmt.pad(P.sections.indexOf(sid) + 1)} · ${s.level.lowercase()} · ${s.lessons.size} lektionen · ${Fmt.dur(s.minutes)}")
+            Eyebrow("§${Fmt.pad(P.sections.indexOf(sid) + 1)} · ${s.level} · ${s.lessons.size} Lektionen · ${Fmt.dur(s.minutes)}")
             if (addon != null && addon.brand == null) AddonBadge(addon, c)
-            H1(s.name, big = true)
+            H1(s.name)
             Lead(s.desc)
-            if (others.isNotEmpty()) Text("auch im pfad ${others.joinToString(", ") { it.name }}", style = mono(12f, color = p.muted))
+            if (others.isNotEmpty()) Text("Auch im Pfad ${others.joinToString(", ") { it.name }}", style = ui(TS.FOOTNOTE, color = p.muted))
         }
         Panel { StartPanel(sid, s, st, c) }
         s.learn?.let { learn ->
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Label2("lernziele")
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (x in learn) Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("→", style = mono(14f, color = c), modifier = Modifier.width(18.dp))
-                        Text(x, style = sans(14.5f, color = p.ink))
+                Label2("Lernziele")
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (x in learn) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text("→", style = code(TS.CALLOUT, color = c), modifier = Modifier.width(22.dp))
+                        Text(x, style = ui(TS.BODY, color = p.ink))
                     }
                 }
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("voraussetzungen")
+            Label2("Voraussetzungen")
             if (s.prereq.isEmpty()) Note("Keine. Du kannst direkt einsteigen.")
             else {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     for (pid in s.prereq) {
                         val met = E.state.courses[pid] != null
                         Chip({ E.setCoursesPath(E.coursesPath + Route.Sec(pid)) }, borderColor = if (met) p.ok.copy(alpha = 0.4f) else p.line2) {
-                            Text((if (met) "✓ " else "") + E.C.section(pid).name, style = mono(12.5f, color = if (met) p.ok else p.ink))
+                            Text((if (met) "✓ " else "") + E.C.section(pid).name, style = ui(TS.CALLOUT, FontWeight.Medium, if (met) p.ok else p.ink))
                         }
                     }
                 }
@@ -265,7 +270,7 @@ private fun SectionDetail(sid: String, key: String) {
             }
         }
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("lektionen")
+            Label2("Lektionen")
             if (s.allReal) LessonRail(sid, c, openRow) { openRow = it }
             else Note("${s.lessons.size} Lektionen werden gerade erstellt.")
         }
@@ -284,7 +289,7 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
     }
     if (st == "done") {
         val due = E.C.atomsOf(sid).count(E::isDue)
-        Eyebrow("status: fertig")
+        Eyebrow("Fertig", p.ok)
         Lead("Die Konzepte sind in der Wiederholung" + (if (due > 0) ", $due davon heute fällig." else " und gerade nicht fällig."), p.ink)
         RBar(E.topicR(sid))
         if (due > 0) Btn("Diesen Abschnitt wiederholen", { E.startSession(SessionKind.REVIEW, topic = sid) }, small = true, full = false)
@@ -295,7 +300,7 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
         val playable = next != null && s.isPlayable(next)
         val hasPlacement = E.C.placement[sid] != null
         val f = s.firstPlayable
-        Eyebrow("status: aktiv")
+        Eyebrow("Aktiv", c)
         Lead(
             if (next != null) "Nächste Lektion: ${Fmt.pad(next + 1)} · ${s.lessons.getOrNull(next)?.t ?: ""}" + (if (playable) "" else ". Noch nicht spielbar.")
             else "Alle Lektionen erledigt. Die Konzepte sind in der Wiederholung.", p.ink,
@@ -309,12 +314,12 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
         if (hasPlacement) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (E.state.place != null) {
-                    Text("einstufung: ${E.placeCount("known")} bekannt · ${E.placeCount("partial")} kürzer · ${E.placeCount("new")} neu ·",
-                        style = mono(12f, color = p.muted), modifier = Modifier.weight(1f, fill = false))
-                    MonoLink("neu einstufen", { E.startSession(SessionKind.PLACEMENT, topic = sid) })
+                    Text("Einstufung: ${E.placeCount("known")} bekannt · ${E.placeCount("partial")} kürzer · ${E.placeCount("new")} neu ·",
+                        style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f, fill = false))
+                    MonoLink("Neu einstufen", { E.startSession(SessionKind.PLACEMENT, topic = sid) })
                 } else {
-                    Text("vorwissen?", style = mono(12f, color = p.muted))
-                    MonoLink("einstufung nachholen", { E.startSession(SessionKind.PLACEMENT, topic = sid) })
+                    Text("Vorwissen?", style = ui(TS.FOOTNOTE, color = p.muted))
+                    MonoLink("Einstufung nachholen", { E.startSession(SessionKind.PLACEMENT, topic = sid) })
                 }
             }
         }
@@ -335,7 +340,7 @@ private fun StartPanel(sid: String, s: Section, st: String?, c: Color) {
         }
         return
     }
-    Eyebrow("status: verfügbar")
+    Eyebrow("Verfügbar")
     Lead("Für diesen Abschnitt gibt es noch keine spielbaren Lektionen.", p.ink)
 }
 
@@ -356,7 +361,7 @@ private fun LessonRail(sid: String, color: Color, openRow: Int, setOpenRow: (Int
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Canvas(Modifier.width(36.dp).fillMaxHeight()) {
                     val x = 18.dp.toPx()
-                    val cy = 18.5f.dp.toPx()
+                    val cy = 24.dp.toPx()
                     val top = if (i == 0) cy else 0f
                     val bottom = if (i == n - 1) cy else size.height
                     if (bottom > top) drawLine(p.line2, Offset(x, top), Offset(x, bottom), 1.dp.toPx())
@@ -376,13 +381,13 @@ private fun LessonRail(sid: String, color: Color, openRow: Int, setOpenRow: (Int
                 }
                 Column(Modifier.weight(1f)) {
                     Row(
-                        Modifier.fillMaxWidth().heightIn(min = 37.dp).clickable(role = Role.Button) { setOpenRow(if (open) -1 else i) }.padding(vertical = 9.dp),
+                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(role = Role.Button) { setOpenRow(if (open) -1 else i) }.padding(vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        Text(Fmt.pad(i + 1), style = mono(12f, color = if (ns == NodeState.CURRENT) color else p.faint))
-                        Text(L.t ?: "In Arbeit", style = sans(15f, if (ns == NodeState.CURRENT) FontWeight.SemiBold else FontWeight.Medium,
+                        Text(Fmt.pad(i + 1), style = code(TS.FOOTNOTE, color = if (ns == NodeState.CURRENT) color else p.muted))
+                        Text(L.t ?: "In Arbeit", style = ui(TS.BODY, if (ns == NodeState.CURRENT) FontWeight.SemiBold else FontWeight.Medium,
                             if (ns == NodeState.LOCKED) p.muted else p.ink), modifier = Modifier.weight(1f))
-                        Text("${L.min} min", style = mono(12f, color = p.faint), maxLines = 1)
+                        Text("${L.min} min", style = code(TS.FOOTNOTE, color = p.muted), maxLines = 1, softWrap = false)
                     }
                     if (open) {
                         Column(Modifier.padding(start = 30.dp, bottom = 14.dp).padding(start = 0.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -400,27 +405,26 @@ private fun LessonRail(sid: String, color: Color, openRow: Int, setOpenRow: (Int
 private fun LessonDetail(sid: String, i: Int, ns: NodeState, L: Lesson, color: Color) {
     val E = useE()
     val p = pal
-    @Composable fun status(t: String) = Text(t, style = mono(12f, color = p.muted))
-    if (L.k.isNotEmpty()) Text(L.k, style = sans(14f, color = p.ink2))
+    @Composable fun status(t: String) = Text(t, style = ui(TS.FOOTNOTE, color = p.muted))
+    if (L.k.isNotEmpty()) Text(L.k, style = ui(TS.BODY, color = p.ink2))
     if (E.C.section(sid).isPlayable(i) && ns != NodeState.LOCKED) {
         val known = E.placeResult(sid, i) == "known"
         val learned = E.lessonLearned(sid, i)
-        status(if (known) "status: laut einstufung bekannt" else if (learned) "status: erledigt" else "status: bereit")
+        status(if (known) "Laut Einstufung bekannt" else if (learned) "Erledigt" else "Bereit")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
             Btn((if (known) "Trotzdem ansehen" else if (learned) "Nochmal üben" else "Starten") + " →",
                 { E.tryStartLesson(sid, i) }, s = BtnStyle.Tinted(color), small = true, full = false)
             if (E.C.placement[sid] != null && E.state.place == null && !learned) {
-                MonoLink("erst einstufen · 3 min", { E.startSection(SessionKind.PLACEMENT, sid) })
+                MonoLink("Erst einstufen · 3 min", { E.startSection(SessionKind.PLACEMENT, sid) })
             }
         }
     } else {
         status(when (ns) {
-            NodeState.DONE -> "status: erledigt · konzepte in der wiederholung"
-            NodeState.KNOWN -> "status: laut einstufung bekannt · direkt in der wiederholung"
-            NodeState.CURRENT -> "status: als nächstes · im prototyp noch nicht gebaut"
-            NodeState.LOCKED -> "status: gesperrt · wird frei nach ${Fmt.pad(i)}"
+            NodeState.DONE -> "Erledigt · Konzepte in der Wiederholung"
+            NodeState.KNOWN -> "Laut Einstufung bekannt · direkt in der Wiederholung"
+            NodeState.CURRENT -> "Als Nächstes · noch nicht gebaut"
+            NodeState.LOCKED -> "Gesperrt · wird frei nach ${Fmt.pad(i)}"
         })
     }
 }
 
-private fun Float.sp2() = androidx.compose.ui.unit.TextUnit(this, androidx.compose.ui.unit.TextUnitType.Sp)

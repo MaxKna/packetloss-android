@@ -21,9 +21,9 @@ class VersionTest {
         assertFalse(isOlder("0.4.0", "0.3.0"))
     }
 
-    @Test fun versionNameIst081() {
+    @Test fun versionNameIst082() {
         // minApp wird gegen versionName geprüft; die Reihe ist dieselbe wie bei iOS und Web
-        assertEquals("0.8.1", BuildConfig.VERSION_NAME)
+        assertEquals("0.8.2", BuildConfig.VERSION_NAME)
     }
 }
 

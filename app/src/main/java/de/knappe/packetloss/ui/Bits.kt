@@ -50,6 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.em
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.semantics.heading
 import de.knappe.packetloss.kernel.Addon
 import de.knappe.packetloss.kernel.CodeByLang
 import de.knappe.packetloss.kernel.LearningPath
@@ -61,43 +64,39 @@ import kotlin.math.roundToInt
 @Composable
 fun Hairline(color: Color = pal.line) = Box(Modifier.fillMaxWidth().height(1.dp).background(color))
 
-/** Kleine Mono-Überschrift mit Linie darunter */
+/** Abschnittsüberschrift einer Seite: Satzanfang groß, ohne Linie */
 @Composable
-fun Label2(text: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(text.lowercase(), style = mono(11.5f, color = pal.muted, ls = 0.2.sp))
-        Hairline()
-    }
-}
+fun Label2(text: String, modifier: Modifier = Modifier) =
+    Text(text.sentenceCased(), style = ui(TS.HEADLINE, FontWeight.SemiBold, pal.ink), modifier = modifier.padding(top = 4.dp).semantics { heading() })
 
 @Composable
-fun Eyebrow(text: String, color: Color = pal.muted) = Text(text, style = mono(11.5f, FontWeight.Medium, color, ls = 0.2.sp))
+fun Eyebrow(text: String, color: Color = pal.muted) = Text(text.sentenceCased(), style = ui(TS.FOOTNOTE, FontWeight.Medium, color))
 
 @Composable
 fun Note(text: String, mono: Boolean = false, color: Color = pal.muted) =
-    Text(text, style = if (mono) mono(12.5f, color = color) else sans(13f, color = color))
+    Text(text, style = if (mono) code(TS.FOOTNOTE, color = color) else ui(TS.CALLOUT, color = color))
 
 @Composable
-fun Lead(text: String, color: Color = pal.ink2) = Text(text, style = sans(15f, color = color))
+fun Lead(text: String, color: Color = pal.ink2) = Text(text, style = ui(TS.BODY, color = color))
 
 @Composable
-fun H1(text: String, big: Boolean = false) =
-    Text(text, style = sans(if (big) 28f else 26f, FontWeight.SemiBold, pal.ink, lh = 1.2f, ls = (-0.5).sp))
+fun H1(text: String) =
+    Text(text, style = ui(TS.LARGE, FontWeight.SemiBold, pal.ink, lh = 1.2f), modifier = Modifier.semantics { heading() })
 
 @Composable
-fun H2(text: String, size: Float = 21f) = Text(text, style = sans(size, FontWeight.SemiBold, pal.ink, lh = 1.35f, ls = (-0.3).sp))
+fun H2(text: String) = Text(text, style = ui(TS.TITLE, FontWeight.SemiBold, pal.ink, lh = 1.3f), modifier = Modifier.semantics { heading() })
 
 @Composable
-fun Tag2(text: String, color: Color) = Text(text, style = mono(12f, color = color))
+fun Tag2(text: String, color: Color) = Text(text, style = ui(TS.FOOTNOTE, FontWeight.Medium, color))
 
 @Composable
-fun FbText(t: String) = Text(t, style = sans(14f, color = pal.ink2))
+fun FbText(t: String) = Text(t, style = ui(TS.BODY, color = pal.ink2))
 
 @Composable
 fun Panel(content: @Composable ColumnScope.() -> Unit) {
     val p = pal
     Column(
-        Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(12.dp)).border(1.dp, p.line, RoundedCornerShape(12.dp)).padding(16.dp),
+        Modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(14.dp)).border(1.dp, p.line, RoundedCornerShape(14.dp)).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
     )
 }
@@ -106,14 +105,14 @@ fun Panel(content: @Composable ColumnScope.() -> Unit) {
 fun Card(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val p = pal
     Column(
-        modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(12.dp)).border(1.dp, p.line, RoundedCornerShape(12.dp)).padding(14.dp),
+        modifier.fillMaxWidth().background(p.surface, RoundedCornerShape(14.dp)).border(1.dp, p.line, RoundedCornerShape(14.dp)).padding(16.dp),
         content = content,
     )
 }
 
 @Composable
 fun Callout(text: AnnotatedString) {
-    Text(text, style = sans(14.5f, color = pal.ink), modifier = Modifier.fillMaxWidth().background(pal.sunk, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 12.dp))
+    Text(text, style = ui(TS.BODY, color = pal.ink), modifier = Modifier.fillMaxWidth().background(pal.sunk, RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = 12.dp))
 }
 
 @Composable
@@ -141,7 +140,7 @@ fun Btn(
 ) {
     val p = pal
     val (bg, fg, border) = when {
-        !enabled -> Triple(p.sunk, p.faint, p.line)
+        !enabled -> Triple(p.sunk, p.muted, p.line)
         s == BtnStyle.Primary -> Triple(p.ink, p.bg, p.ink)
         s == BtnStyle.Outline -> Triple(Color.Transparent, p.ink, p.line2)
         s == BtnStyle.Ok -> Triple(p.ok, p.surface, p.ok)
@@ -150,17 +149,17 @@ fun Btn(
     }
     val src = remember { MutableInteractionSource() }
     val pressed by src.collectIsPressedAsState()
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
-        (if (full) modifier.fillMaxWidth() else modifier)
+        (if (full) modifier.fillMaxWidth() else modifier).heightIn(min = 48.dp)
             .offset { androidx.compose.ui.unit.IntOffset(0, if (pressed) 1.dp.roundToPx() else 0) }
             .alpha(if (pressed) 0.88f else 1f)
             .background(bg, shape).border(1.dp, border, shape)
             .clickable(src, null, enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = if (small) 12.dp else 16.dp, vertical = if (small) 7.dp else 11.dp),
+            .padding(horizontal = if (small) 14.dp else 18.dp, vertical = if (small) 8.dp else 13.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text, style = sans(if (small) 13.5f else 15f, FontWeight.SemiBold, fg, lh = 1.3f), textAlign = TextAlign.Center)
+        Text(text, style = ui(if (small) TS.CALLOUT else TS.BODY, FontWeight.SemiBold, fg, lh = 1.3f), textAlign = TextAlign.Center)
     }
 }
 
@@ -170,16 +169,18 @@ fun BtnRow(content: @Composable RowScope.() -> Unit) = Row(Modifier.fillMaxWidth
 
 @Composable
 fun MonoLink(text: String, onClick: () -> Unit, color: Color = pal.accent) {
-    Text(text, style = mono(12.5f, FontWeight.Medium, color), modifier = Modifier.clickable(role = Role.Button, onClick = onClick).padding(vertical = 4.dp))
+    Box(Modifier.heightIn(min = 48.dp).clickable(role = Role.Button, onClick = onClick), contentAlignment = Alignment.CenterStart) {
+        Text(text.sentenceCased(), style = ui(TS.CALLOUT, FontWeight.Medium, color))
+    }
 }
 
 @Composable
 fun Chip(onClick: () -> Unit, color: Color = pal.ink, borderColor: Color = pal.line2, content: @Composable RowScope.() -> Unit) {
-    val shape = RoundedCornerShape(8.dp)
+    val shape = RoundedCornerShape(99.dp)
     Row(
-        Modifier.background(pal.surface, shape).border(1.dp, borderColor, shape).clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 5.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Modifier.heightIn(min = 48.dp).background(pal.surface, shape).border(1.dp, borderColor, shape).clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) { androidx.compose.runtime.CompositionLocalProvider(androidx.compose.material3.LocalContentColor provides color) { content() } }
 }
 
@@ -249,6 +250,9 @@ object Icons {
     val flame = listOf("M12 21c-3.9 0-6-2.6-6-5.6 0-3.4 3-5.4 3.5-8.9 2.2 1.4 3.2 3.5 3.2 5.2 1-.6 1.6-1.7 1.8-2.9 2 1.6 3.5 3.8 3.5 6.6 0 3-2.1 5.6-6 5.6z")
     val bug = listOf(rectD(7f, 7f, 10f, 13f, 5f), "M9 7a3 3 0 0 1 6 0M12 11v9M7 12H3M21 12h-4M7 16H4M20 16h-3M7.5 9 5 7M16.5 9 19 7")
     val close = listOf("M6 6l12 12M18 6 6 18")
+    val chevron = listOf("M9 5l7 7-7 7")
+    val chevronDown = listOf("M5 9l7 7 7-7")
+    val chevronLeft = listOf("M15 5l-7 7 7 7")
     val forward = listOf("M5 6l8 6-8 6zM17 6v12")
     val reset = listOf("M4 12a8 8 0 1 0 2.4-5.7", "M4 4v4h4")
     val puzzle = listOf("M10 3a2 2 0 0 1 4 0v2h4v4h-2a2 2 0 0 0 0 4h2v5H5v-5h2a2 2 0 0 0 0-4H5V5h5z")
@@ -262,7 +266,7 @@ fun inline(text: String): AnnotatedString {
     val p = pal
     return buildAnnotatedString {
         text.split('`').forEachIndexed { i, part ->
-            if (i % 2 == 1) withStyle(SpanStyle(fontFamily = Mono, fontSize = 13.sp, background = p.codeBg)) { append(part) }
+            if (i % 2 == 1) withStyle(SpanStyle(fontFamily = Mono, fontSize = 0.94.em, background = p.codeBg)) { append(part) }
             else append(part)
         }
     }
@@ -319,10 +323,10 @@ fun CodeBlock(code: CodeByLang) {
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                     for (l in list) {
                         Column(
-                            Modifier.width(IntrinsicSize.Max).clickable(role = Role.Tab) { E.setCodeTab(l) }.padding(start = 10.dp, end = 10.dp, top = 6.dp),
+                            Modifier.width(IntrinsicSize.Max).heightIn(min = 48.dp).clickable(role = Role.Tab) { E.setCodeTab(l) }.padding(start = 12.dp, end = 12.dp, top = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp), horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            Text(E.C.langName(l), style = mono(12f, color = if (l == act) p.ink else p.muted), softWrap = false)
+                            Text(E.C.langName(l), style = ui(TS.CALLOUT, FontWeight.Medium, if (l == act) p.ink else p.muted), softWrap = false)
                             Box(Modifier.height(2.dp).fillMaxWidth().background(if (l == act) p.ink else Color.Transparent))
                         }
                     }
@@ -334,7 +338,7 @@ fun CodeBlock(code: CodeByLang) {
         Box(Modifier.fillMaxWidth().background(p.codeBg, shape).border(1.dp, p.line, shape).horizontalScroll(rememberScrollState())) {
             Text(
                 highlight(code[act] ?: "", p.kw, p.num),
-                style = TextStyle(fontFamily = Mono, fontSize = 13.sp, lineHeight = (13 * 1.75).sp, color = p.ink),
+                style = code(TS.CALLOUT, color = p.ink, lh = 1.6f),
                 softWrap = false, modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
@@ -352,8 +356,8 @@ fun Foot(kind: FootKind = FootKind.PLAIN, content: @Composable ColumnScope.() ->
     Column(Modifier.fillMaxWidth().background(bg)) {
         Hairline()
         Column(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 14.dp, bottom = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp), content = content,
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(top = 16.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp), content = content,
         )
     }
 }
@@ -368,8 +372,8 @@ fun AddonBadge(addon: Addon, color: Color) {
             .semantics { contentDescription = "Add-on ${addon.name} von ${addon.publisher}" },
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        LineIcon(Icons.puzzle, color, Modifier.size(11.dp))
-        Text("${addon.publisher} · ${addon.name.lowercase()}", style = mono(11f, FontWeight.Medium, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+        LineIcon(Icons.puzzle, color, Modifier.size(13.dp))
+        Text("${addon.publisher} · ${addon.name}", style = ui(TS.FOOTNOTE, FontWeight.Medium, color), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
@@ -393,7 +397,7 @@ fun BrandBanner(addon: Addon) {
         Row(Modifier.weight(1f).padding(horizontal = 11.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
             BrandMark(addon, c)
             Spacer(Modifier.weight(1f))
-            Text("add-on · ${addon.name.lowercase()}", style = mono(11.5f, color = p.muted))
+            Text("Add-on · ${addon.name}", style = ui(TS.FOOTNOTE, color = p.muted))
         }
     }
 }

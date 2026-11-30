@@ -15,10 +15,14 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -53,16 +57,17 @@ import kotlin.math.min
 
 /** Zentrierte Spalte mit Rand wie `.column` im Web (max. 560 dp) */
 @Composable
-fun Column560(modifier: Modifier = Modifier, gap: Int = 0, content: @Composable ColumnScope.() -> Unit) {
+fun Column560(modifier: Modifier = Modifier, gap: Int = 0, pad: Int = 16, content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         Column(
-            modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = 16.dp),
+            modifier.widthIn(max = 560.dp).fillMaxWidth().padding(horizontal = pad.dp),
             verticalArrangement = Arrangement.spacedBy(gap.dp), content = content,
         )
     }
 }
 
 /** Kopfzeile wie im Prototyp: packet loss▌ · Streak · Tagesziel */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TopBar() {
     val E = useE()
@@ -72,27 +77,37 @@ fun TopBar() {
     val goal = Engine.GOAL
     Column(Modifier.fillMaxWidth().background(p.bg).statusBarsPadding()) {
         Column560 {
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Wordmark(15f)
-                Cursor()
-                Spacer(Modifier.weight(1f))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Streak $st Tage" }) {
-                    LineIcon(Icons.flame, if (st > 0) p.warn else p.muted, Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("$st", style = mono(12f, FontWeight.SemiBold, if (st > 0) p.warn else p.ink))
-                    Text("d", style = mono(12f, color = if (st > 0) p.warn else p.muted))
+            // Bei großer Schrift rutschen Streak und Tagesziel in eine zweite Zeile, statt umzubrechen
+            FlowRow(
+                Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(vertical = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Wordmark(17f)
+                    Cursor()
                 }
-                Spacer(Modifier.width(14.dp))
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Tagesziel: $x von $goal XP" }) {
-                    Box(Modifier.width(34.dp).height(4.dp).background(p.line2, RoundedCornerShape(2.dp))) {
-                        Box(Modifier.fillMaxWidth(min(1f, x / goal.toFloat())).height(4.dp).background(p.ok, RoundedCornerShape(2.dp)))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Streak $st Tage" }) {
+                        LineIcon(Icons.flame, if (st > 0) p.warn else p.muted, Modifier.size(16.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("$st d", style = code(TS.CALLOUT, FontWeight.SemiBold, if (st > 0) p.warn else p.ink), softWrap = false)
                     }
-                    Spacer(Modifier.width(5.dp))
-                    Text("${min(x, goal)}", style = mono(12f, FontWeight.SemiBold, p.ink))
-                    Text("/$goal xp", style = mono(12f, color = p.muted))
+                    Spacer(Modifier.width(14.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = "Tagesziel: $x von $goal XP" }) {
+                        Box(Modifier.width(34.dp).height(4.dp).background(p.line2, RoundedCornerShape(2.dp))) {
+                            Box(Modifier.fillMaxWidth(min(1f, x / goal.toFloat())).height(4.dp).background(p.ok, RoundedCornerShape(2.dp)))
+                        }
+                        Spacer(Modifier.width(6.dp))
+                        Text("${min(x, goal)}", style = code(TS.CALLOUT, FontWeight.SemiBold, p.ink), softWrap = false)
+                        Text("/$goal xp", style = code(TS.CALLOUT, color = p.muted), softWrap = false)
+                    }
+                    // Debug-Menü nur im Demo-Modus
+                    if (E.device.demo) {
+                        Spacer(Modifier.width(4.dp))
+                        DebugMenu()
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                DebugMenu()
             }
         }
         Hairline()
@@ -107,7 +122,7 @@ private fun Cursor() {
         infiniteRepeatable(keyframes { durationMillis = 1100; 1f at 0; 0f at 550 }, RepeatMode.Restart, StartOffset(0)),
         label = "blink",
     )
-    Box(Modifier.padding(start = 2.dp).width(8.dp).height(15.dp).alpha(a).background(pal.accent))
+    Box(Modifier.padding(start = 2.dp).width(9.dp).height(17.dp).alpha(a).background(pal.accent))
 }
 
 /** Debug-Menü: Tag vorspulen, Zurücksetzen */
@@ -118,18 +133,18 @@ private fun DebugMenu() {
     var open by remember { mutableStateOf(false) }
     var confirm by remember { mutableStateOf(false) }
     Box {
-        Box(Modifier.size(28.dp).clickable(role = Role.Button) { open = true }.semantics { contentDescription = "Debug" }, contentAlignment = Alignment.Center) {
-            LineIcon(Icons.bug, p.muted, Modifier.size(16.dp))
+        Box(Modifier.size(48.dp).clickable(role = Role.Button) { open = true }.semantics { contentDescription = "Debug" }, contentAlignment = Alignment.Center) {
+            LineIcon(Icons.bug, p.muted, Modifier.size(20.dp))
         }
         DropdownMenu(open, { open = false }, containerColor = p.surface) {
-            Text("Debug · Tag ${E.day + 1}", style = sans(12f, color = p.muted), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
+            Text("Debug · Tag ${E.day + 1}", style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp))
             DropdownMenuItem(
-                text = { Text("Tag vorspulen", style = sans(15f, color = p.ink)) },
+                text = { Text("Tag vorspulen", style = ui(TS.BODY, color = p.ink)) },
                 leadingIcon = { LineIcon(Icons.forward, p.muted, Modifier.size(16.dp)) },
                 onClick = { E.advanceDay(); open = false },
             )
             DropdownMenuItem(
-                text = { Text("Zurücksetzen", style = sans(15f, color = p.bad)) },
+                text = { Text("Zurücksetzen", style = ui(TS.BODY, color = p.bad)) },
                 leadingIcon = { LineIcon(Icons.reset, p.bad, Modifier.size(16.dp)) },
                 onClick = { open = false; confirm = true },
             )
@@ -155,10 +170,10 @@ fun ConfirmDialog(title: String, text: String, confirm: String, onConfirm: () ->
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = p.surface,
-        title = { Text(title, style = sans(18f, FontWeight.SemiBold, p.ink)) },
-        text = { Text(text, style = sans(14f, color = p.ink2)) },
-        confirmButton = { TextButton(onConfirm) { Text(confirm, style = sans(15f, FontWeight.SemiBold, if (danger) p.bad else p.accent)) } },
-        dismissButton = { TextButton(onDismiss) { Text("Abbrechen", style = sans(15f, color = p.ink)) } },
+        title = { Text(title, style = ui(TS.TITLE, FontWeight.SemiBold, p.ink)) },
+        text = { Text(text, style = ui(TS.BODY, color = p.ink2)) },
+        confirmButton = { TextButton(onConfirm) { Text(confirm, style = ui(TS.BODY, FontWeight.SemiBold, if (danger) p.bad else p.accent)) } },
+        dismissButton = { TextButton(onDismiss) { Text("Abbrechen", style = ui(TS.BODY, color = p.ink)) } },
     )
 }
 
@@ -169,7 +184,7 @@ fun TabPage(pageKey: Any, content: @Composable ColumnScope.() -> Unit) {
         TopBar()
         key(pageKey) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Column560(Modifier.padding(top = 20.dp, bottom = 32.dp), gap = 22, content = content)
+                Column560(Modifier.padding(top = 28.dp, bottom = 40.dp), gap = 28, content = content)
             }
         }
     }
@@ -185,19 +200,26 @@ fun TabBar() {
     )
     Column(Modifier.fillMaxWidth().background(p.bg).navigationBarsPadding()) {
         Hairline()
-        Column560 {
-            Row(Modifier.fillMaxWidth().height(56.dp)) {
+        // Passt eine Beschriftung bei großer Schrift nicht in ihre Spalte, zeigt die Leiste nur Symbole (mit Beschreibung)
+        val scale = LocalDensity.current.fontScale
+        var labels by remember(scale) { mutableStateOf(true) }
+        Column560(pad = 4) {
+            Row(Modifier.fillMaxWidth().height(64.dp)) {
                 for ((t, label, icon) in tabs) {
                     val cur = E.tab == t
-                    val c = if (cur) p.ink else p.faint
+                    val c = if (cur) p.ink else p.muted
                     Column(
-                        Modifier.weight(1f).fillMaxSize().clickable(role = Role.Tab) {
+                        // Breite nach Länge der Beschriftung, damit „Einstellungen“ auch auf schmalen Geräten passt
+                        Modifier.weight(maxOf(1f, label.length / 8f)).fillMaxSize().semantics(mergeDescendants = true) { if (!labels) contentDescription = label }.clickable(role = Role.Tab) {
                             if (E.tab == t && t == Tab.COURSES) E.setCoursesPath(emptyList()) else E.setTab(t)
                         },
                         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically),
                     ) {
-                        LineIcon(icon, c, Modifier.size(24.dp))
-                        Text(label, style = sans(10.5f, FontWeight.Medium, c), maxLines = 1)
+                        Box(Modifier.background(if (cur) p.sunk else androidx.compose.ui.graphics.Color.Transparent, RoundedCornerShape(99.dp)).padding(horizontal = 16.dp, vertical = 3.dp)) {
+                            LineIcon(icon, c, Modifier.size(24.dp))
+                        }
+                        if (labels) Text(label, style = ui(TS.FOOTNOTE, if (cur) FontWeight.SemiBold else FontWeight.Medium, c), maxLines = 1, softWrap = false,
+                            onTextLayout = { if (it.hasVisualOverflow) labels = false })
                     }
                 }
             }

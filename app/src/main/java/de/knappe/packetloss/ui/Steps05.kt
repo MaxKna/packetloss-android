@@ -6,6 +6,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,21 +45,21 @@ internal fun Header(tag: String, step: LessonStep, color: Color) {
     step.lead?.let { Lead(it) }
 }
 
-/** Erklärung nach dem Lösen; [title] „lösung“, wenn sie per „Lösung zeigen“ eingesetzt wurde */
+/** Erklärung nach dem Lösen; [title] „Lösung gezeigt“, wenn sie per „Lösung zeigen“ eingesetzt wurde */
 @Composable
-internal fun Explain(text: String?, title: String = "✓ richtig") {
+internal fun Explain(text: String?, title: String = "✓ Richtig") {
     val p = pal
     if (text.isNullOrEmpty()) return
-    Column(Modifier.fillMaxWidth().background(p.okSoft, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(title, style = mono(13f, FontWeight.SemiBold, p.ok))
-        Text(inline(text), style = sans(14f, color = p.ink2))
+    Column(Modifier.fillMaxWidth().background(p.okSoft, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title.sentenceCased(), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
+        Text(inline(text), style = ui(TS.BODY, color = p.ink2))
     }
 }
 
 @Composable
 internal fun Hint(text: String) {
     val p = pal
-    Text(text, style = sans(14f, color = p.bad), modifier = Modifier.fillMaxWidth().background(p.badSoft, RoundedCornerShape(10.dp)).padding(14.dp))
+    Text(text, style = ui(TS.BODY, color = p.bad), modifier = Modifier.fillMaxWidth().background(p.badSoft, RoundedCornerShape(12.dp)).padding(16.dp))
 }
 
 @Composable
@@ -66,10 +67,10 @@ internal fun SmallBtn(label: String, desc: String, enabled: Boolean, onClick: ()
     val p = pal
     val shape = RoundedCornerShape(8.dp)
     Box(
-        Modifier.size(36.dp).background(p.surface, shape).border(1.dp, if (enabled) p.line2 else p.line, shape)
+        Modifier.size(48.dp).background(p.surface, shape).border(1.dp, if (enabled) p.line2 else p.line, shape)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = desc },
         contentAlignment = Alignment.Center,
-    ) { Text(label, style = mono(16f, FontWeight.Medium, if (enabled) p.ink else p.faint)) }
+    ) { Text(label, style = code(TS.BODY, FontWeight.Medium, if (enabled) p.ink else p.muted)) }
 }
 
 // MARK: sort
@@ -79,7 +80,7 @@ fun SortView(S: SessionModel, step: LessonStep, color: Color) {
     LocalTick.current
     val p = pal
     val texts = step.items!!.associate { it.id!! to it.text!! }
-    Header("entdecken · reihenfolge", step, color)
+    Header("Entdecken · Reihenfolge", step, color)
     Note(if (S.sortDone) "Alles in der richtigen Reihenfolge." else "Tippe einen Eintrag an und verschiebe ihn mit den Pfeilen, oder halte ihn kurz und ziehe ihn an die richtige Stelle.")
     val drag = rememberDrag()
     val from = (drag.item as? String)?.removePrefix("sort:")?.toIntOrNull()
@@ -97,14 +98,14 @@ fun SortView(S: SessionModel, step: LessonStep, color: Color) {
             sel -> p.surface to color
             else -> p.surface to p.line2
         }
-        val shape = RoundedCornerShape(10.dp)
+        val shape = RoundedCornerShape(12.dp)
         Row(
-            modifier.fillMaxWidth().background(bg, shape).border(if (sel || right || wrong || over) 2.dp else 1.dp, border, shape)
-                .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+            modifier.fillMaxWidth().heightIn(min = 56.dp).background(bg, shape).border(if (sel || right || wrong || over) 2.dp else 1.dp, border, shape)
+                .padding(start = 14.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("${i + 1}", style = mono(13f, color = p.muted), modifier = Modifier.width(18.dp))
-            Text(inline(texts[id] ?: ""), style = sans(15f, color = p.ink), modifier = Modifier.weight(1f).padding(vertical = 6.dp))
+            Text("${i + 1}", style = code(TS.FOOTNOTE, color = p.muted), modifier = Modifier.width(18.dp))
+            Text(inline(texts[id] ?: ""), style = ui(TS.BODY, color = p.ink), modifier = Modifier.weight(1f).padding(vertical = 8.dp))
             if (buttons && sel && !S.sortDone) {
                 SmallBtn("↑", "nach oben", i > 0) { S.sortMove(i, -1) }
                 SmallBtn("↓", "nach unten", i < S.sortOrder.size - 1) { S.sortMove(i, 1) }
@@ -144,7 +145,7 @@ fun MatchView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val pairs = step.pairs!!
     val num = pairs.withIndex().associate { (i, x) -> x.id to i + 1 }
-    Header("entdecken · zuordnen", step, color)
+    Header("Entdecken · Zuordnen", step, color)
     Note(if (S.matchDone) "Alle Paare stimmen." else "Tippe links einen Begriff an, dann rechts den passenden, oder ziehe den rechten auf den linken (kurz halten). Nochmal antippen löst ein Paar.")
     val drag = rememberDrag()
     DragHost(drag) {
@@ -193,16 +194,16 @@ private fun MatchFace(
     target: Boolean = false, over: Boolean = false, modifier: Modifier = Modifier,
 ) {
     val p = pal
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(12.dp)
     val border = when { done -> p.ok; over || sel -> color; target -> color.copy(alpha = 0.55f); n != null -> color.copy(alpha = 0.6f); else -> p.line2 }
     val bg = when { done -> p.okSoft; over -> color.copy(alpha = 0.14f); else -> p.surface }
     Row(
         modifier.fillMaxWidth().background(bg, shape).border(if (sel || done || over || target) 2.dp else 1.dp, border, shape)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .heightIn(min = 52.dp).padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(text, style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
-        if (n != null) Box(Modifier.size(22.dp).background(if (done) p.ok else color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
+        Text(text, style = ui(TS.BODY, color = p.ink), modifier = Modifier.weight(1f))
+        if (n != null) Box(Modifier.size(24.dp).background(if (done) p.ok else color, RoundedCornerShape(50)), contentAlignment = Alignment.Center) {
             Text("$n", style = mono(13f, FontWeight.SemiBold, p.surface, lh = 1f))
         }
     }
@@ -220,7 +221,7 @@ fun SubnetView(S: SessionModel, step: LessonStep, color: Color) {
     val net = Subnet.network(ip, pre)
     val ask = StepCheck.subnetAsk(step)
     val locked = ask != null && S.subnetOk == true
-    Header("entdecken · subnetz", step, color)
+    Header("Entdecken · Subnetz", step, color)
     Text("${Subnet.format(net)}/$pre", style = mono(24f, FontWeight.Medium, p.ink, lh = 1.2f),
         modifier = Modifier.semantics { contentDescription = "Netz ${Subnet.format(net)} Schrägstrich $pre" })
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -245,16 +246,16 @@ fun SubnetView(S: SessionModel, step: LessonStep, color: Color) {
             }
         }
         Row {
-            Text("netzteil · $pre bit", style = mono(11f, color = color), modifier = Modifier.weight(1f))
-            Text("geräteteil · ${32 - pre} bit", style = mono(11f, color = p.muted))
+            Text("Netzteil · $pre Bit", style = ui(TS.FOOTNOTE, FontWeight.Medium, color), modifier = Modifier.weight(1f))
+            Text("Geräteteil · ${32 - pre} Bit", style = ui(TS.FOOTNOTE, color = p.muted))
         }
     }
-    val shape = RoundedCornerShape(10.dp)
-    Column(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(horizontal = 14.dp, vertical = 6.dp)) {
+    val shape = RoundedCornerShape(12.dp)
+    Column(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(horizontal = 16.dp, vertical = 6.dp)) {
         @Composable fun row(l: String, v: String, last: Boolean = false) {
-            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text(l, style = sans(14f, color = p.muted), modifier = Modifier.weight(1f))
-                Text(v, style = mono(14f, FontWeight.Medium, p.ink))
+            Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(l, style = ui(TS.CALLOUT, color = p.muted), modifier = Modifier.weight(1f))
+                Text(v, style = code(TS.CALLOUT, FontWeight.Medium, p.ink))
             }
             if (!last) Hairline()
         }
@@ -268,9 +269,9 @@ fun SubnetView(S: SessionModel, step: LessonStep, color: Color) {
     if (ask != null) {
         if (S.subnetOk == true) Explain(ask.explain ?: "")
         else {
-            Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("frage", style = mono(12f, color = color))
-                Text(ask.prompt, style = sans(16f, FontWeight.SemiBold, p.ink))
+            Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Frage", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color))
+                Text(ask.prompt, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
             }
             if (S.subnetOk == false) Hint("Noch nicht: ${Fmt.int(Subnet.usable(pre))} nutzbare Adressen.")
         }
@@ -292,10 +293,10 @@ fun TraceView(S: SessionModel, step: LessonStep, color: Color) {
     val asking = ask != null && !S.traceSolved
     val visited = hops.take(h).map { it.at }.toSet()
     fun label(id: String) = step.nodes!!.firstOrNull { it.id == id }?.label ?: id
-    Header("entdecken · paketweg", step, color)
+    Header("Entdecken · Paketweg", step, color)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (asking) "frage" else "folge dem paket", style = mono(12f, color = p.muted), modifier = Modifier.weight(1f))
-        Text("station ${h + 1}/${hops.size}", style = mono(12f, color = p.muted))
+        Text(if (asking) "Frage" else "Folge dem Paket", style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+        Text("Station ${h + 1}/${hops.size}", style = ui(TS.FOOTNOTE, color = p.muted))
     }
     NetPlan(step, color, enabled = { asking }, onTap = { S.traceTap(it, step) },
         highlight = prev?.let { it.at to hop.at }, packetAt = hop.at) { n ->
@@ -312,19 +313,19 @@ fun TraceView(S: SessionModel, step: LessonStep, color: Color) {
     }
     InfoPanel {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(label(hop.at), style = sans(15f, FontWeight.SemiBold, p.ink))
-            Text(inline(hop.text), style = sans(14f, color = p.ink2))
+            Text(label(hop.at), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+            Text(inline(hop.text), style = ui(TS.BODY, color = p.ink2))
             if (ask != null) {
                 Spacer(Modifier.height(2.dp))
                 when {
                     S.traceSolved -> {
-                        Text("✓ richtig", style = mono(13f, FontWeight.SemiBold, p.ok))
-                        ask.explain?.let { Text(inline(it), style = sans(14f, color = p.ink2)) }
+                        Text("✓ Richtig", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
+                        ask.explain?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
                     }
                     else -> {
-                        Text(ask.prompt, style = sans(15f, FontWeight.SemiBold, color))
+                        Text(ask.prompt, style = ui(TS.HEADLINE, FontWeight.SemiBold, color))
                         Text(if (S.traceWrong != null) "Nicht ganz: ${label(S.traceWrong!!)} ist es nicht. Versuch es noch einmal." else "Tippe das Gerät im Plan an.",
-                            style = sans(13f, color = if (S.traceWrong != null) p.bad else p.muted))
+                            style = ui(TS.CALLOUT, color = if (S.traceWrong != null) p.bad else p.muted))
                     }
                 }
             }
