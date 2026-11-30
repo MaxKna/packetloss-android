@@ -130,7 +130,8 @@ class UiSmokeTest {
                     when (st) {
                         is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
                         is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
-                        is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace -> solve05(S)
+                        is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace, is Step.Fill, is Step.Bugline, is Step.Stepper,
+                        is Step.Git, is Step.Sequence, is Step.Estimate -> solve05(S)
                         is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) } }
                         is Step.Q, is Step.Predict, is Step.Check, is Step.Cp -> {
                             val q = S.question(st)!!
@@ -215,5 +216,115 @@ class UiSmokeTest {
         click("Weiter")
         assertTrue(S.atEnd)
         rule.onNodeWithText("lektion abgeschlossen").assertIsDisplayed()
+    }
+
+    /** Beispielpaket, Lektion 3: die sechs 0.7-Schritte */
+    private fun sampleLesson07(dark: Boolean): Pair<Engine, de.knappe.packetloss.kernel.SessionModel> {
+        val C = Content(readCandidates(fsReader(File(repoRoot, "app/src/main/assets/content")), listOf("sample"), BuildConfig.VERSION_NAME))
+        val E = Engine(C, MemoryStore(), { local(2026, 11, 30, 9) }, { ZONE })
+        mount(E, dark)
+        rule.runOnIdle { E.startSection(SessionKind.LESSON, "demo", 2) }
+        rule.waitForIdle()
+        return E to E.session!!
+    }
+
+    private fun desc(d: String) { rule.onNodeWithContentDescription(d).performScrollTo().performClick(); rule.waitForIdle() }
+    private fun shown(t: String) {
+        val n = rule.onNodeWithText(t, substring = true)
+        try { n.performScrollTo() } catch (_: AssertionError) { /* Fuß */ }
+        try { n.assertIsDisplayed() } catch (e: AssertionError) { throw AssertionError("$t\n" + rule.onRoot().printToString(), e) }
+    }
+
+    @Test fun schritte07UeberDieBedienung() {
+        val (_, S) = sampleLesson07(dark = false)
+        // fill: eine falsch, prüfen, nochmal falsch, Lösung zeigen
+        shown("entdecken · code-lücke")
+        shown("Erst alle Lücken füllen")
+        desc("Kachel <="); desc("Kachel n + 1")
+        click("Prüfen")
+        shown("Eine Lücke stimmte nicht")
+        desc("Kachel n"); click("Prüfen")
+        click("Lösung zeigen")
+        shown("Ohne Abbruch ruft sich fak")
+        click("Weiter")
+        // bugline
+        shown("entdecken · fehler finden")
+        desc("Zeile 1: summe = 0"); click("Prüfen")
+        shown("Mit 0 anzufangen")
+        desc("Zeile 2: for i in range(1, len(werte)):"); click("Prüfen")
+        shown("So stimmt es:")
+        shown("range(1, …) beginnt")
+        click("Weiter")
+        // stepper
+        shown("schritt 1/4")
+        click("Nächster Schritt"); click("Nächster Schritt")
+        shown("Welchen Wert hat summe jetzt?")
+        shown("Erst den Wert wählen")
+        desc("summe = 5")
+        shown("Noch nicht – rechne die Zeile nach.")
+        desc("summe = 8")
+        click("Nächster Schritt")
+        desc("summe = 10")
+        shown("8 + 2 = 10")
+        click("Zurück"); shown("schritt 3/4"); click("Nächster Schritt")
+        click("Weiter")
+        // gitgraph
+        shown("entdecken · git-graph")
+        shown("$ git merge feature")
+        click("Option ${S.gitOrder.indexOf("o2") + 1}"); click("Prüfen")
+        shown("So sähe ein Rebase")
+        click("Option ${S.gitOrder.indexOf("o1") + 1}"); click("Prüfen")
+        shown("Der Merge-Commit M")
+        click("Weiter")
+        // sequence
+        shown("entdecken · ablaufdiagramm")
+        desc("Finished, Server an Browser")
+        desc("ServerHello + Zertifikat, Server an Browser")
+        desc("Schlüsselaustausch + Finished, Browser an Server")
+        desc("Verschlüsselte Anfrage (HTTP), Browser an Server")
+        click("Prüfen")
+        shown("Bis Nachricht 1 stimmt es.")
+        for (d in listOf("ServerHello + Zertifikat, Server an Browser", "Schlüsselaustausch + Finished, Browser an Server",
+            "Finished, Server an Browser", "Verschlüsselte Anfrage (HTTP), Browser an Server")) desc(d)
+        click("Prüfen")
+        shown("Erst wenn beide Seiten Finished")
+        click("Weiter")
+        // estimate
+        shown("entdecken · schätzen")
+        shown("1.000 Vergleiche")
+        click("Prüfen")
+        shown("Zu hoch")
+        rule.runOnIdle { S.estSet(20.0) }
+        click("Prüfen")
+        shown("Genau: 20 Vergleiche")
+        click("Weiter")
+        assertTrue(S.current is Step.Q)
+    }
+
+    @Test fun schritte07LoesungZeigenDunkel() {
+        val (_, S) = sampleLesson07(dark = true)
+        repeat(6) {
+            rule.runOnIdle {
+                val st = S.current!!
+                when (st) {
+                    is Step.Fill -> repeat(2) { S.fillTile("n"); S.fillTile("n"); S.fillCheck() }
+                    is Step.Bugline -> repeat(2) { S.bugTap(it + 3); S.bugCheck() }
+                    is Step.Stepper -> { S.stepNext(); S.stepNext(); S.stepPick("5"); S.stepPick("15") }
+                    is Step.Git -> { S.gitSelect("o2"); S.gitCheck(); S.gitSelect("o3"); S.gitCheck() }
+                    is Step.Sequence -> repeat(2) { listOf("m4", "m3", "m2", "m5").forEach { S.seqPlace(it) }; S.seqCheck() }
+                    is Step.Estimate -> { S.estCheck(); S.estNudge(1); S.estCheck() }
+                    else -> error("unerwartet: $st")
+                }
+            }
+            rule.waitForIdle()
+            assertTrue("${S.current} fails=${S.fails}\n" + rule.onRoot().printToString(), rule.onAllNodesWithText("Lösung zeigen").fetchSemanticsNodes().isNotEmpty())
+            click("Lösung zeigen")
+            if (S.current is Step.Stepper) {
+                shown("Lösung: summe = 8")
+                click("Nächster Schritt"); desc("summe = 10")
+            } else shown("lösung")
+            click("Weiter")
+        }
+        assertTrue(S.current is Step.Q)
     }
 }

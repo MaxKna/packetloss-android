@@ -2,7 +2,8 @@
  "format": 2,
  "id": "sample",
  "sample": true,
- "version": 1,
+ "version": 2,
+ "minApp": "0.7.0",
  "paths": [
   {
    "id": "demo",
@@ -24,9 +25,10 @@
    "level": "Basic",
    "prereq": [],
    "art": "tree",
-   "desc": "Zwei kurze Lektionen, die das Inhaltsformat zeigen.",
+   "desc": "Drei kurze Lektionen, die das Inhaltsformat zeigen.",
    "learn": [
-    "Wie eine Lektion abläuft"
+    "Wie eine Lektion abläuft",
+    "Interaktive Schritte mit Code, Git-Graph, Ablaufdiagramm und Schätzen"
    ],
    "lessons": [
     {
@@ -38,6 +40,11 @@
      "t": "Ein kleines Netz",
      "k": "entdecken",
      "min": 3
+    },
+    {
+     "t": "Code, Git und Abläufe",
+     "k": "entdecken",
+     "min": 8
     }
    ]
   }
@@ -46,7 +53,7 @@
   {
    "section": "demo",
    "file": "demo.json",
-   "version": 1
+   "version": 2
   }
  ]
 }

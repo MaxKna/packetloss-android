@@ -21,21 +21,27 @@ class VersionTest {
         assertFalse(isOlder("0.4.0", "0.3.0"))
     }
 
-    @Test fun versionNameIst060() {
+    @Test fun versionNameIst070() {
         // minApp wird gegen versionName geprüft; die Reihe ist dieselbe wie bei iOS und Web
-        assertEquals("0.6.0", BuildConfig.VERSION_NAME)
+        assertEquals("0.7.0", BuildConfig.VERSION_NAME)
     }
 }
 
 class SampleTest {
     @Test fun laedtAusAssets() {
         val root = File(repoRoot, "app/src/main/assets/content")
-        val C = Content(readCandidates(fsReader(root), listOf("sample"), "0.4.0"))
+        val C = Content(readCandidates(fsReader(root), listOf("sample"), BuildConfig.VERSION_NAME))
+        assertEquals(emptyMap<String, String>(), C.rejected)
         assertEquals(listOf("demo"), C.paths.map { it.id })
         val s = C.sources[0]
         assertEquals("sample", s.id); assertTrue(s.isSample); assertEquals(1, s.packs)
         assertTrue(C.sections["demo"]!!.lessons.all { it.steps != null })
         assertEquals("router", C.atoms["demo-router"]!!.qs[0].image)
+        // je 0.7-Typ ein Schritt, alle gültig; ältere Apps lehnen das Beispielpaket ab
+        val steps = C.sections["demo"]!!.lessons[2].steps!!
+        assertEquals(listOf("fill", "bugline", "stepper", "gitgraph", "sequence", "estimate", "quiz"), steps.map { it.type })
+        assertTrue(steps.dropLast(1).all { de.knappe.packetloss.kernel.Check07.ok(it) })
+        assertEquals(mapOf("sample" to "braucht App 0.7.0"), readCandidates(fsReader(root), listOf("sample"), "0.6.0").unreadable.associate { it.id to it.reason })
     }
 }
 

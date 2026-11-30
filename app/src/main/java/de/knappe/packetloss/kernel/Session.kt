@@ -16,7 +16,9 @@ object Showcase {
     val types: List<Pair<String, String>> = listOf(
         "check" to "Einstufungsfrage", "name" to "Namenskarten", "explore.cardSearch" to "Karten suchen",
         "explore.doubling" to "Verdoppeln", "predict" to "Vorhersage", "topology" to "Netzplan", "trace" to "Paketweg",
-        "sort" to "Reihenfolge", "match" to "Zuordnen", "subnet" to "Subnetz-Rechner", "quiz" to "Abfrage",
+        "sort" to "Reihenfolge", "match" to "Zuordnen", "subnet" to "Subnetz-Rechner",
+        "fill" to "Code-Lücke", "bugline" to "Fehler finden", "stepper" to "Schritt für Schritt", "gitgraph" to "Git-Graph",
+        "sequence" to "Ablaufdiagramm", "estimate" to "Schätzen", "quiz" to "Abfrage",
     )
 
     /** Erstes Beispiel je Schritttyp, in der Reihenfolge der Lernpfade */
@@ -41,6 +43,7 @@ object Showcase {
                                 "match" -> if (StepCheck.matchOk(st)) Step.Match(st) else null
                                 "subnet" -> if (StepCheck.subnetOk(st)) Step.Subnet(st) else null
                                 "trace" -> if (StepCheck.traceOk(st)) Step.Trace(st) else null
+                                in Step.TYPES_07 -> Step.of07(st)
                                 "quiz" -> st.atoms?.firstOrNull { (C.atoms[it]?.qs?.size ?: 0) > 0 }?.let { Step.Q(it, 0, review = false, retry = false) }
                                 else -> null
                             }
@@ -81,10 +84,43 @@ sealed interface Step {
     data class Subnet(val p: LessonStep) : Step
     /** Einem Paket folgen (0.5) */
     data class Trace(val p: LessonStep) : Step
+    /** Code-Lücke (0.7) */
+    data class Fill(val p: LessonStep) : Step
+    /** Fehlerzeile finden (0.7) */
+    data class Bugline(val p: LessonStep) : Step
+    /** Code Schritt für Schritt (0.7) */
+    data class Stepper(val p: LessonStep) : Step
+    /** Git-Graph zeigen oder vorhersagen (0.7) */
+    data class Git(val p: LessonStep) : Step
+    /** Ablaufdiagramm ordnen (0.7) */
+    data class Sequence(val p: LessonStep) : Step
+    /** Schätzen mit Regler (0.7) */
+    data class Estimate(val p: LessonStep) : Step
 
     val isExploreOrPredict: Boolean
         get() = this is CardSearch || this is Doubling || this is Name || this is Predict || this is Topology ||
-            this is Sort || this is Match || this is Subnet || this is Trace
+            this is Sort || this is Match || this is Subnet || this is Trace || is07
+
+    /** Einer der 0.7-Typen (mit „Lösung zeigen“) */
+    val is07: Boolean get() = this is Fill || this is Bugline || this is Stepper || this is Git || this is Sequence || this is Estimate
+
+    companion object {
+        val TYPES_07 = setOf("fill", "bugline", "stepper", "gitgraph", "sequence", "estimate")
+
+        /** Schritt eines 0.7-Typs, null wenn ungültig */
+        fun of07(st: LessonStep): Step? {
+            if (!Check07.ok(st)) return null
+            return when (st.type) {
+                "fill" -> Fill(st)
+                "bugline" -> Bugline(st)
+                "stepper" -> Stepper(st)
+                "gitgraph" -> Git(st)
+                "sequence" -> Sequence(st)
+                "estimate" -> Estimate(st)
+                else -> null
+            }
+        }
+    }
     val isCheck: Boolean get() = this is Check
 }
 
@@ -108,8 +144,8 @@ object StepCheck {
     }
     /** Reglerbereich beim Subnetz: Standard 8…30, höchstens 30 */
     fun subnetRange(p: LessonStep): IntRange {
-        val lo = (p.min ?: 8).coerceIn(1, 30)
-        val hi = (p.max ?: 30).coerceIn(lo, 30)
+        val lo = (p.min?.toInt() ?: 8).coerceIn(1, 30)
+        val hi = (p.max?.toInt() ?: 30).coerceIn(lo, 30)
         return lo..hi
     }
     /** Frage beim Subnetz nur, wenn ihr Präfix einstellbar ist */
@@ -237,6 +273,72 @@ class SessionModel(
     var traceWrong: String? = null
         private set
 
+    // 0.7: falsche Prüfungen im Schritt (bei stepper je Frame), „Lösung zeigen“ ab REVEAL_AFTER
+    var fails = 0
+        private set
+    /** Die Lösung wurde eingesetzt, nicht selbst gefunden */
+    var revealed = false
+        private set
+
+    // fill: Lücke → eingesetzte Kachel, ausgewählte Lücke, Ergebnis der letzten Prüfung je Lücke
+    val fillVals = linkedMapOf<String, String>()
+    var fillSel: String? = null
+        private set
+    /** true richtig (fest), false falsch und geleert; fehlt = nicht geprüft oder seitdem neu belegt */
+    val fillMarks = linkedMapOf<String, Boolean>()
+    var fillDone = false
+        private set
+
+    // bugline
+    var bugSel: Int? = null
+        private set
+    /** Bereits falsch geprüfte Zeilen */
+    val bugWrong = linkedSetOf<Int>()
+    /** Zuletzt falsch geprüfte Zeile (für den Hinweis) */
+    var bugLast: Int? = null
+        private set
+    var bugDone = false
+        private set
+
+    // stepper
+    var stepFrame = 0
+        private set
+    /** Frames, deren Frage beantwortet (oder aufgelöst) ist */
+    val stepAnswered = linkedSetOf<Int>()
+    /** Falsch gewählte Optionen im aktuellen Frame */
+    val stepWrong = linkedSetOf<String>()
+    val stepFails = linkedMapOf<Int, Int>()
+    /** Aktueller Frame löste per „Lösung zeigen“ */
+    val stepRevealed = linkedSetOf<Int>()
+
+    // gitgraph: Optionen gemischt (IDs)
+    var gitOrder: List<String> = emptyList()
+        private set
+    var gitPick: String? = null
+        private set
+    val gitWrong = linkedSetOf<String>()
+    var gitDone = false
+        private set
+
+    // sequence: Vorrat gemischt (IDs ohne feste), gelegte Nachrichten in Reihenfolge (ohne feste)
+    var seqPool: List<String> = emptyList()
+        private set
+    val seqPlaced = mutableListOf<String>()
+    /** Ergebnis der letzten Prüfung: so viele stimmen von oben; null = nicht geprüft oder seitdem geändert */
+    var seqGood: Int? = null
+        private set
+    var seqDone = false
+        private set
+
+    // estimate
+    var estValue = 0.0
+        private set
+    /** Ergebnis der letzten Prüfung: 1 zu hoch, −1 zu niedrig, 0 im Fenster; null = nicht geprüft oder seitdem verstellt */
+    var estVerdict: Int? = null
+        private set
+    var estDone = false
+        private set
+
     // Ergebnis
     var finished = false
         private set
@@ -276,6 +378,7 @@ class SessionModel(
                         "match" -> if (StepCheck.matchOk(st)) out += Step.Match(st)
                         "subnet" -> if (StepCheck.subnetOk(st)) out += Step.Subnet(st)
                         "trace" -> if (StepCheck.traceOk(st)) out += Step.Trace(st)
+                        in Step.TYPES_07 -> Step.of07(st)?.let { out += it }
                         "predict" -> if (st.question != null) out += Step.Predict(st.question)
                         "quiz" -> for (id in st.atoms ?: emptyList()) {
                             if ((C.atoms[id]?.qs?.size ?: 0) > 0) out += Step.Q(id, engine.variantFor(id), review = false, retry = false)
@@ -342,7 +445,7 @@ class SessionModel(
                     upUnsorted.clear(); found = false
                 }
             }
-            is Step.Doubling -> { dn = (st.p.start ?: 15).toLong(); presses = 0; lastOpDouble = false }
+            is Step.Doubling -> { dn = (st.p.start ?: 15.0).toLong(); presses = 0; lastOpDouble = false }
             is Step.Topology -> { tapped.clear(); focusNode = null; askPick = null; askStarted = false }
             is Step.Sort -> {
                 val ids = st.p.items!!.map { it.id!! }
@@ -357,6 +460,20 @@ class SessionModel(
                 subnetPrefix = (st.p.prefix ?: 24).coerceIn(r.first, r.last); subnetMoved = false; subnetOk = null
             }
             is Step.Trace -> { traceHop = 0; traceSolved = false; traceWrong = null }
+            else -> Unit
+        }
+        fails = 0; revealed = false
+        when (st) {
+            is Step.Fill -> { fillVals.clear(); fillMarks.clear(); fillDone = false; fillSel = FillCode.ids(st.p.code!!).firstOrNull() }
+            is Step.Bugline -> { bugSel = null; bugWrong.clear(); bugLast = null; bugDone = false }
+            is Step.Stepper -> { stepFrame = 0; stepAnswered.clear(); stepWrong.clear(); stepFails.clear(); stepRevealed.clear() }
+            is Step.Git -> { gitOrder = shuffledNotIdentity(st.p.options.orEmpty().map { it.id }); gitPick = null; gitWrong.clear(); gitDone = false }
+            is Step.Sequence -> {
+                val fixed = st.p.fixed.orEmpty().toSet()
+                seqPool = shuffledNotIdentity(st.p.messages!!.map { it.id }.filter { it !in fixed })
+                seqPlaced.clear(); seqGood = null; seqDone = false
+            }
+            is Step.Estimate -> { estValue = Estimator.start(st.p); estVerdict = null; estDone = false }
             else -> Unit
         }
     }
@@ -594,8 +711,259 @@ class SessionModel(
 
     fun traceDone(p: LessonStep): Boolean = traceHop == p.hops!!.size - 1 && traceCanGo(p)
 
+    // MARK: 0.7 gemeinsam
+
+    /** „Lösung zeigen“ ab so vielen falschen Prüfungen */
+    val REVEAL_AFTER = 2
+
+    /** Knopf „Lösung zeigen“ sichtbar? */
+    val canReveal: Boolean
+        get() = when (val c = current) {
+            is Step.Fill -> !fillDone && fails >= REVEAL_AFTER
+            is Step.Bugline -> !bugDone && fails >= REVEAL_AFTER
+            is Step.Git -> c.p.options != null && !gitDone && fails >= REVEAL_AFTER
+            is Step.Sequence -> !seqDone && fails >= REVEAL_AFTER
+            is Step.Estimate -> !estDone && fails >= REVEAL_AFTER
+            is Step.Stepper -> stepAsk(c.p) != null && stepFrame !in stepAnswered && (stepFails[stepFrame] ?: 0) >= REVEAL_AFTER
+            else -> false
+        }
+
+    /** Setzt die richtige Lösung ein (bei stepper nur den Wert des aktuellen Frames) */
+    fun reveal() {
+        if (!canReveal) return
+        when (val c = current) {
+            is Step.Fill -> {
+                for (b in c.p.blanks!!) { fillVals[b.id] = b.answer; fillMarks[b.id] = true }
+                fillSel = null; fillDone = true; revealed = true
+            }
+            is Step.Bugline -> { bugSel = c.p.answerLine; bugDone = true; revealed = true }
+            is Step.Git -> { gitPick = c.p.answerId; gitDone = true; revealed = true }
+            is Step.Sequence -> {
+                val fixed = c.p.fixed.orEmpty().toSet()
+                seqPlaced.clear(); seqPlaced += c.p.messages!!.map { it.id }.filter { it !in fixed }
+                seqGood = null; seqDone = true; revealed = true
+            }
+            is Step.Estimate -> { estValue = c.p.answerNum!!; estVerdict = 0; estDone = true; revealed = true }
+            is Step.Stepper -> { stepAnswered += stepFrame; stepRevealed += stepFrame; stepWrong.clear() }
+            else -> return
+        }
+        changed()
+    }
+
+    // MARK: fill
+
+    private fun fillIds(): List<String> = (current as? Step.Fill)?.p?.code?.let { FillCode.ids(it) } ?: emptyList()
+
+    /** Nächste leere Lücke nach [after] (ringsum), sonst null */
+    private fun fillNextEmpty(after: String?): String? {
+        val ids = fillIds()
+        val k = ids.indexOf(after)
+        return (1..ids.size).map { ids[(k + it).mod(ids.size)] }.firstOrNull { it !in fillVals }
+    }
+
+    val fillComplete: Boolean get() = fillIds().let { ids -> ids.isNotEmpty() && ids.all { it in fillVals } }
+
+    /** Kachel antippen: füllt die ausgewählte (sonst erste leere) Lücke, Auswahl springt zur nächsten leeren */
+    fun fillTile(t: String) {
+        if (fillDone || current !is Step.Fill) return
+        val target = fillSel ?: fillNextEmpty(null) ?: return
+        if (fillMarks[target] == true) return
+        fillVals[target] = t; fillMarks.remove(target)
+        fillSel = fillNextEmpty(target)
+        changed()
+    }
+
+    /** Lücke antippen: auswählen; ausgewählt und gefüllt → leeren. Richtig geprüfte bleiben fest. */
+    fun fillTapBlank(id: String) {
+        if (fillDone || fillMarks[id] == true || id !in fillIds()) return
+        if (fillSel == id && id in fillVals) fillVals.remove(id) else fillSel = id
+        changed()
+    }
+
+    fun fillCheck() {
+        val st = current as? Step.Fill ?: return
+        if (fillDone || !fillComplete) return
+        for (b in st.p.blanks!!) {
+            val right = fillVals[b.id] == b.answer
+            fillMarks[b.id] = right
+            if (!right) fillVals.remove(b.id)
+        }
+        if (fillMarks.values.all { it }) { fillDone = true; fillSel = null } else { fails++; fillSel = fillNextEmpty(null) }
+        changed()
+    }
+
+    // MARK: bugline
+
+    fun bugTap(line: Int) {
+        val st = current as? Step.Bugline ?: return
+        if (bugDone || line !in 1..CodeText.lines(st.p.code!!).size) return
+        bugSel = line
+        changed()
+    }
+
+    fun bugCheck() {
+        val st = current as? Step.Bugline ?: return
+        val s = bugSel ?: return
+        if (bugDone) return
+        if (s == st.p.answerLine) bugDone = true
+        else { bugWrong += s; bugLast = s; bugSel = null; fails++ }
+        changed()
+    }
+
+    /** Hinweis zur zuletzt falsch geprüften Zeile */
+    fun bugHint(p: LessonStep): String? = bugLast?.let { p.notes?.get(it.toString()) ?: "Diese Zeile ist in Ordnung." }
+
+    // MARK: stepper
+
+    fun stepAsk(p: LessonStep): FrameAsk? = p.frames!!.getOrNull(stepFrame)?.ask
+
+    /** Darf zum nächsten Frame (bzw. ist am Ende fertig)? */
+    fun stepCanGo(p: LessonStep): Boolean = stepAsk(p) == null || stepFrame in stepAnswered
+
+    fun stepDone(p: LessonStep): Boolean = stepFrame == p.frames!!.size - 1 && stepCanGo(p)
+
+    fun stepPick(opt: String) {
+        val st = current as? Step.Stepper ?: return
+        val a = stepAsk(st.p) ?: return
+        if (stepFrame in stepAnswered || opt !in a.options) return
+        if (opt == a.answer) { stepAnswered += stepFrame; stepWrong.clear() }
+        else if (stepWrong.add(opt)) stepFails[stepFrame] = (stepFails[stepFrame] ?: 0) + 1
+        changed()
+    }
+
+    fun stepNext() {
+        val st = current as? Step.Stepper ?: return
+        if (!stepCanGo(st.p) || stepFrame >= st.p.frames!!.size - 1) return
+        stepFrame += 1; stepWrong.clear()
+        changed()
+    }
+
+    fun stepBack() {
+        if (current !is Step.Stepper || stepFrame == 0) return
+        stepFrame -= 1; stepWrong.clear()
+        changed()
+    }
+
+    /** Angezeigter Wert: „?“ solange die Frage des Frames offen ist */
+    fun stepValue(p: LessonStep, frame: Int, v: String): String {
+        val f = p.frames!![frame]
+        return if (f.ask?.variable == v && frame !in stepAnswered) "?" else f.values[v] ?: ""
+    }
+
+    // MARK: gitgraph
+
+    fun gitSelect(id: String) {
+        val st = current as? Step.Git ?: return
+        if (gitDone || id in gitWrong || st.p.options?.any { it.id == id } != true) return
+        gitPick = id
+        changed()
+    }
+
+    fun gitCheck() {
+        val st = current as? Step.Git ?: return
+        val pick = gitPick ?: return
+        if (gitDone || st.p.options == null) return
+        if (pick == st.p.answerId) gitDone = true else { gitWrong += pick; gitPick = null; fails++ }
+        changed()
+    }
+
+    /** Ohne Optionen: Befehl ausführen, `after` ersetzt `before` */
+    fun gitRun() {
+        val st = current as? Step.Git ?: return
+        if (st.p.options != null || gitDone) return
+        gitDone = true
+        changed()
+    }
+
+    // MARK: sequence
+
+    /** Plätze von oben: feste an ihrer Stelle, sonst die gelegten der Reihe nach, null = frei */
+    fun seqSlots(p: LessonStep): List<String?> {
+        val fixed = p.fixed.orEmpty().toSet()
+        val it = seqPlaced.iterator()
+        return p.messages!!.map { m -> if (m.id in fixed) m.id else if (it.hasNext()) it.next() else null }
+    }
+
+    /** Vorrat: noch nicht gelegte Nachrichten in gemischter Reihenfolge */
+    val seqRest: List<String> get() = seqPool.filter { it !in seqPlaced }
+
+    val seqComplete: Boolean get() = seqRest.isEmpty()
+
+    /** Kachel antippen: auf den nächsten freien Platz */
+    fun seqPlace(id: String) {
+        if (seqDone || id !in seqRest) return
+        seqPlaced += id; seqGood = null
+        changed()
+    }
+
+    /** Gelegte (nicht feste) Nachricht antippen: zurück in den Vorrat, Nachfolgende rücken auf */
+    fun seqRemove(id: String) {
+        if (seqDone || !seqPlaced.remove(id)) return
+        seqGood = null
+        changed()
+    }
+
+    fun seqCheck() {
+        val st = current as? Step.Sequence ?: return
+        if (seqDone || !seqComplete) return
+        val right = st.p.messages!!.map { it.id }
+        val slots = seqSlots(st.p)
+        val k = slots.indices.firstOrNull { slots[it] != right[it] }
+        if (k == null) { seqDone = true; seqGood = null }
+        else {
+            // ab der ersten falschen Position zurück in den Vorrat
+            val fixed = st.p.fixed.orEmpty().toSet()
+            val keep = slots.take(k).filterNotNull().filter { it !in fixed }
+            seqPlaced.clear(); seqPlaced += keep
+            seqGood = k; fails++
+        }
+        changed()
+    }
+
+    // MARK: estimate
+
+    fun estSet(v: Double) {
+        val st = current as? Step.Estimate ?: return
+        if (estDone) return
+        val x = Estimator.snap(st.p, v)
+        if (x != estValue) { estValue = x; estVerdict = null }
+        changed()
+    }
+
+    /** Regler 0…1 */
+    fun estSlide(t: Double) {
+        val st = current as? Step.Estimate ?: return
+        estSet(Estimator.raw(st.p, t))
+    }
+
+    /** −/+ um einen Rastschritt */
+    fun estNudge(dir: Int) {
+        val st = current as? Step.Estimate ?: return
+        if (estDone) return
+        val x = Estimator.nudge(st.p, estValue, dir)
+        if (x != estValue) { estValue = x; estVerdict = null }
+        changed()
+    }
+
+    fun estCheck() {
+        val st = current as? Step.Estimate ?: return
+        if (estDone) return
+        // erneutes Prüfen ohne Verschieben zählt nicht als Fehlversuch
+        if (estVerdict != null) return
+        val v = Estimator.verdict(st.p, estValue)
+        estVerdict = v
+        if (v == 0) estDone = true else fails++
+        changed()
+    }
+
     val exploreReady: Boolean
         get() = when (val c = current) {
+            is Step.Fill -> fillDone
+            is Step.Bugline -> bugDone
+            is Step.Stepper -> stepDone(c.p)
+            is Step.Git -> gitDone
+            is Step.Sequence -> seqDone
+            is Step.Estimate -> estDone
             is Step.Sort -> sortDone
             is Step.Match -> matchDone
             is Step.Subnet -> if (StepCheck.subnetAsk(c.p) != null) subnetOk == true else subnetMoved

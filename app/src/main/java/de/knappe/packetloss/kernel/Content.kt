@@ -8,6 +8,10 @@ package de.knappe.packetloss.kernel
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.intOrNull
 import java.math.RoundingMode
 import java.text.NumberFormat
 import java.util.Locale
@@ -100,6 +104,47 @@ data class TopoLink(val a: String, val b: String, val label: String? = null, val
 @Serializable
 data class StepAsk(val prompt: String, val answer: String? = null, val prefix: Int? = null, val explain: String? = null)
 
+/** Lücke bei `fill`: `{{id}}` im Code, richtige Kachel, optional ein Hinweis bei falscher Antwort */
+@Serializable
+data class FillBlank(val id: String, val answer: String, val hint: String? = null)
+
+/** Frage in einem `stepper`-Frame: Wert von [variable] wählen */
+@Serializable
+data class FrameAsk(@SerialName("var") val variable: String, val options: List<String>, val answer: String, val why: String? = null)
+
+/** Zustand bei `stepper`: Codezeile (1-basiert), Werte je Variable, optional Kommentar, Frage und Aufrufstapel (oberstes zuletzt) */
+@Serializable
+data class StepFrame(
+    val line: Int? = null,
+    val values: Map<String, String> = emptyMap(),
+    val text: String? = null,
+    val ask: FrameAsk? = null,
+    val stack: List<String>? = null,
+)
+
+/** Commit in einem Git-Graphen; Eltern stehen in `commits` vorher */
+@Serializable
+data class GitCommit(val id: String, val lane: String, val parents: List<String> = emptyList(), val msg: String? = null)
+
+/** Git-Graph: Commits in zeitlicher Reihenfolge, Branch → Commit, HEAD (Branch-Name oder Commit-ID) */
+@Serializable
+data class GitGraph(val commits: List<GitCommit> = emptyList(), val refs: Map<String, String> = emptyMap(), val head: String? = null)
+
+/** Antwortmöglichkeit bei `gitgraph`: ein Graph nach dem Befehl */
+@Serializable
+data class GraphOption(val id: String, val graph: GitGraph, val why: String? = null)
+
+@Serializable
+data class SeqActor(val id: String, val label: String)
+
+/** Nachricht bei `sequence`, in `messages` in richtiger Reihenfolge */
+@Serializable
+data class SeqMessage(val id: String, val from: String, val to: String, val text: String)
+
+/** Toleranz bei `estimate`: genau eins von beiden */
+@Serializable
+data class Tolerance(val abs: Double? = null, val factor: Double? = null)
+
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 @Serializable
 data class LessonStep(
@@ -112,7 +157,8 @@ data class LessonStep(
     val count: Int? = null,
     val sorted: Boolean? = null,
     val target: Int? = null,
-    val start: Int? = null,
+    /** explore.doubling: Startwert; estimate: Startwert des Reglers */
+    val start: Double? = null,
     val items: List<StepItem>? = null,
     val nodes: List<TopoNode>? = null,
     val links: List<TopoLink>? = null,
@@ -124,12 +170,50 @@ data class LessonStep(
     /** subnet: IPv4-Adresse, Startpräfix und Bereich des Reglers */
     val address: String? = null,
     val prefix: Int? = null,
-    val min: Int? = null,
-    val max: Int? = null,
+    /** subnet: Präfixbereich; estimate: Reglerbereich (auch mit Nachkommastellen) */
+    val min: Double? = null,
+    val max: Double? = null,
     val hops: List<TraceHop>? = null,
-)
+    // 0.7: fill, bugline, stepper (Code), gitgraph, sequence, estimate
+    /** Sprache des Codes, nur als Etikett */
+    val lang: String? = null,
+    val code: String? = null,
+    val blanks: List<FillBlank>? = null,
+    val tiles: List<String>? = null,
+    /** bugline: Zeilennummer; gitgraph: Options-ID; estimate: Zahl */
+    val answer: JsonElement? = null,
+    /** bugline: Hinweis je Zeilennummer (Schlüssel als Text) */
+    val notes: Map<String, String>? = null,
+    /** bugline: korrigierte Zeile */
+    val fix: String? = null,
+    val vars: List<String>? = null,
+    val frames: List<StepFrame>? = null,
+    val before: GitGraph? = null,
+    val after: GitGraph? = null,
+    val commands: List<String>? = null,
+    val options: List<GraphOption>? = null,
+    val actors: List<SeqActor>? = null,
+    val messages: List<SeqMessage>? = null,
+    val fixed: List<String>? = null,
+    val prompt: String? = null,
+    /** estimate: "lin" (Standard) oder "log" */
+    val scale: String? = null,
+    val unit: String? = null,
+    val tolerance: Tolerance? = null,
+    val step: Double? = null,
+    val decimals: Int? = null,
+) {
+    private val answerPrim: JsonPrimitive? get() = answer as? JsonPrimitive
+    /** bugline: Zeilennummer (1-basiert) */
+    val answerLine: Int? get() = answerPrim?.takeIf { !it.isString }?.intOrNull
+    /** gitgraph: ID der richtigen Option */
+    val answerId: String? get() = answerPrim?.takeIf { it.isString }?.content
+    /** estimate: richtiger Wert */
+    val answerNum: Double? get() = answerPrim?.takeIf { !it.isString }?.doubleOrNull
+}
 
-val knownStepTypes = setOf("check", "explore.cardSearch", "explore.doubling", "predict", "name", "quiz", "topology", "sort", "match", "subnet", "trace")
+val knownStepTypes = setOf("check", "explore.cardSearch", "explore.doubling", "predict", "name", "quiz", "topology", "sort", "match", "subnet", "trace",
+    "fill", "bugline", "stepper", "gitgraph", "sequence", "estimate")
 
 @Serializable
 data class Lesson(
