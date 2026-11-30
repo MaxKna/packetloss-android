@@ -1183,6 +1183,74 @@ class SessionModel(
         changed()
     }
 
+    // MARK: Ziehen und Ablegen (spec-dragdrop)
+    // Jede Ablage läuft über dieselben Funktionen wie das Tippen; nur sequence braucht den Tausch auf belegtem Platz.
+
+    /** sort: Element von Position [from] auf Position [to] ziehen; die dazwischen rücken (Schritt für Schritt über [sortMove]) */
+    fun sortDrop(from: Int, to: Int) {
+        if (sortDone || current !is Step.Sort || from !in sortOrder.indices || to !in sortOrder.indices) return
+        val d = if (to > from) 1 else -1
+        var i = from
+        while (i != to) { sortMove(i, d); i += d }
+    }
+
+    /** match: rechtes Element [pid] auf linkes [left] ziehen; bestehende Paare beider Seiten werden gelöst */
+    fun matchDrop(left: String, pid: String) {
+        val st = current as? Step.Match ?: return
+        val ids = st.p.pairs!!.map { it.id }
+        if (matchDone || left !in ids || pid !in ids || matchLinks[left] == pid) return
+        if (pid in matchLinks.values) matchTapRight(pid)   // altes Paar rechts lösen
+        if (left in matchLinks) matchTapLeft(left)          // altes Paar links lösen
+        if (matchSel != left) matchTapLeft(left)
+        matchTapRight(pid)
+    }
+
+    /** fill: Kachel [tile] auf Lücke [blank] ziehen (überschreibt; Kacheln bleiben nutzbar). Richtig geprüfte sind fest. */
+    fun fillDrop(tile: String, blank: String) {
+        val st = current as? Step.Fill ?: return
+        if (fillDone || fillMarks[blank] == true || blank !in fillIds() || tile !in st.p.tiles!!) return
+        if (fillSel != blank) fillTapBlank(blank)
+        fillTile(tile)
+    }
+
+    /** buckets: Kachel [id] in Eimer [bucket] ziehen, null = zurück in den Vorrat. Feste bleiben liegen. */
+    fun bkDrop(id: String, bucket: String?) {
+        val st = current as? Step.Buckets ?: return
+        if (bkDone || id !in bkOrder || id in bkLocked || bkPlace[id] == bucket) return
+        if (bucket != null && st.p.buckets!!.none { it.id == bucket }) return
+        if (id in bkPlace) bkTapItem(id)   // zurück in den Vorrat
+        if (bucket == null) return
+        if (bkSel != id) bkTapItem(id)
+        bkTapBucket(bucket)
+    }
+
+    /**
+     * sequence: Nachricht [id] (aus dem Vorrat oder gelegt) auf Platz [slot] (Index in [seqSlots]) ziehen, null = in den Vorrat.
+     * Regel: auf einem belegten Platz tauschen die beiden die Plätze; kommt die gezogene aus dem Vorrat, geht die
+     * verdrängte in den Vorrat. Auf einen freien Platz: wie Tippen ans Ende der gelegten. Feste Plätze nehmen nichts an.
+     */
+    fun seqDrop(id: String, slot: Int?) {
+        val st = current as? Step.Sequence ?: return
+        val fixed = st.p.fixed.orEmpty().toSet()
+        if (seqDone || id in fixed) return
+        if (slot == null) { seqRemove(id); return }
+        val slots = seqSlots(st.p)
+        if (slot !in slots.indices) return
+        val there = slots[slot]
+        val from = seqPlaced.indexOf(id)
+        if (there == id || there in fixed || (from < 0 && id !in seqRest)) return
+        if (there == null) {
+            if (from >= 0) seqRemove(id)
+            seqPlace(id)
+            return
+        }
+        val k = seqPlaced.indexOf(there)
+        if (from >= 0) seqPlaced[from] = there
+        seqPlaced[k] = id
+        seqGood = null
+        changed()
+    }
+
     val exploreReady: Boolean
         get() = when (val c = current) {
             is Step.Buckets -> bkDone

@@ -2,7 +2,6 @@ package de.knappe.packetloss.ui
 
 // Interaktive Schritte aus 0.8: buckets, terminal, packet, sim (spec-schritttypen-0.8). Werden nicht bewertet.
 
-import android.provider.Settings
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -36,7 +35,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
@@ -54,17 +52,6 @@ import kotlin.math.roundToInt
 
 /** Titel der Erklärung: selbst gelöst oder Lösung eingesetzt */
 private fun SessionModel.explainTitle08() = if (revealed) "lösung" else "✓ richtig"
-
-/** „Animationen entfernen“ in den Bedienungshilfen bzw. Entwickleroptionen (Animator-Skala 0) */
-@Composable
-private fun reduceMotion(): Boolean {
-    val ctx = LocalContext.current
-    return try {
-        Settings.Global.getFloat(ctx.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
-    } catch (_: Exception) {
-        false
-    }
-}
 
 // Terminal: immer dunkel, auch im hellen Erscheinungsbild
 private val TermBg = Color(0xFF0F1115)
@@ -87,11 +74,13 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
     Note(when {
         S.bkDone -> "Alles richtig einsortiert."
         S.bkSel != null -> "Jetzt die passende Kategorie antippen."
-        else -> "Tippe eine Kachel an, dann die passende Kategorie. Eine einsortierte Kachel antippen legt sie zurück."
+        else -> "Tippe eine Kachel an, dann die passende Kategorie, oder halte sie kurz und ziehe sie hinein. Eine einsortierte Kachel antippen legt sie zurück."
     })
+    val drag = rememberDrag()
+    val dragged = (drag.item as? String)?.removePrefix("bk:")
 
     @Composable
-    fun Chip(id: String, inBucket: Boolean, modifier: Modifier = Modifier) {
+    fun ChipFace(id: String, modifier: Modifier = Modifier) {
         val text = items[id]?.text ?: id
         val locked = id in S.bkLocked
         val wrong = id in S.bkWrong
@@ -104,29 +93,43 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
             else -> p.surface to p.line2
         }
         val sym = when { locked -> "✓ "; wrong -> "✗ "; else -> "" }
-        Box(
-            modifier.background(bg, shape).border(if (sel || locked || wrong) 2.dp else 1.dp, border, shape)
-                .clickable(enabled = !S.bkDone && !locked, role = Role.Button) { S.bkTapItem(id) }
-                .semantics {
-                    contentDescription = "Kachel $text"
-                    selected = sel
-                    stateDescription = when { locked -> "richtig einsortiert"; wrong -> "falsch, gehört woanders hin"; sel -> "ausgewählt"; inBucket -> "einsortiert"; else -> "" }
-                }
-                .padding(horizontal = 12.dp, vertical = 9.dp),
-        ) {
+        Box(modifier.background(bg, shape).border(if (sel || locked || wrong) 2.dp else 1.dp, border, shape).padding(horizontal = 12.dp, vertical = 9.dp)) {
             Text(sym + text, style = sans(15f, FontWeight.Medium, when { locked -> p.ok; wrong -> p.bad; else -> p.ink }))
         }
     }
 
     @Composable
+    fun Chip(id: String, inBucket: Boolean, modifier: Modifier = Modifier) {
+        val text = items[id]?.text ?: id
+        val locked = id in S.bkLocked
+        val wrong = id in S.bkWrong
+        val sel = S.bkSel == id
+        val home = S.bkPlace[id]
+        ChipFace(id, modifier
+            .dragSource(drag, "bk:$id", enabled = !S.bkDone && !locked,
+                accept = { t -> if (t == "bkpool") home != null else t != "bucket:$home" },
+                onDrop = { t -> S.bkDrop(id, (t as String).takeIf { it != "bkpool" }?.removePrefix("bucket:")) },
+                ghost = { ChipFace(id) })
+            .clickable(enabled = !S.bkDone && !locked, role = Role.Button) { S.bkTapItem(id) }
+            .semantics {
+                contentDescription = "Kachel $text"
+                selected = sel
+                stateDescription = when { locked -> "richtig einsortiert"; wrong -> "falsch, gehört woanders hin"; sel -> "ausgewählt"; inBucket -> "einsortiert"; else -> "" }
+            })
+    }
+
+    @Composable
     fun BucketBox(b: de.knappe.packetloss.kernel.Bucket, modifier: Modifier) {
         val shape = RoundedCornerShape(12.dp)
-        val target = S.bkSel != null && !S.bkDone
+        val tap = S.bkSel != null && !S.bkDone
+        val over = drag.hover == "bucket:${b.id}"
+        val target = tap || (dragged != null && S.bkPlace[dragged] != b.id)
         val inside = S.bkIn(b.id)
         Column(
-            modifier.heightIn(min = 96.dp).background(p.sunk, shape)
-                .border(if (target) 2.dp else 1.dp, if (target) color else p.line, shape)
-                .clickable(enabled = target, role = Role.Button) { S.bkTapBucket(b.id) }
+            modifier.heightIn(min = 96.dp).dropTarget(drag, "bucket:${b.id}")
+                .background(if (over) color.copy(alpha = 0.14f) else p.sunk, shape)
+                .border(if (target || over) 2.dp else 1.dp, if (over) color else if (target) color.copy(alpha = 0.55f) else p.line, shape)
+                .clickable(enabled = tap, role = Role.Button) { S.bkTapBucket(b.id) }
                 .semantics { contentDescription = "Kategorie ${b.label}, ${inside.size} einsortiert" }
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -137,20 +140,36 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
         }
     }
 
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        // zwei Spalten passen immer; drei oder vier nur, wenn jede mindestens 150 dp breit wird
-        val cols = buckets.size == 2 || maxWidth >= (150 * buckets.size).dp
-        if (cols) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (b in buckets) BucketBox(b, Modifier.weight(1f).fillMaxHeight())
-        } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            for (b in buckets) BucketBox(b, Modifier.fillMaxWidth())
-        }
-    }
-    val pool = S.bkPool
-    if (!S.bkDone && pool.isNotEmpty()) {
-        Text("vorrat", style = mono(13f, color = p.muted))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in pool) Chip(id, inBucket = false)
+    DragHost(drag) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth()) {
+                // zwei Spalten passen immer; drei oder vier nur, wenn jede mindestens 150 dp breit wird
+                val cols = buckets.size == 2 || maxWidth >= (150 * buckets.size).dp
+                if (cols) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (b in buckets) BucketBox(b, Modifier.weight(1f).fillMaxHeight())
+                } else Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    for (b in buckets) BucketBox(b, Modifier.fillMaxWidth())
+                }
+            }
+            val pool = S.bkPool
+            // Vorrat ist auch Ablageziel; beim Ziehen aus einem Eimer erscheint er auch leer
+            val fromBucket = dragged != null && dragged in S.bkPlace
+            if (!S.bkDone && (pool.isNotEmpty() || fromBucket)) {
+                val over = drag.hover == "bkpool"
+                val shape = RoundedCornerShape(12.dp)
+                Column(
+                    Modifier.fillMaxWidth().dropTarget(drag, "bkpool")
+                        .then(if (fromBucket) Modifier.background(if (over) color.copy(alpha = 0.14f) else p.bg, shape)
+                            .border(2.dp, if (over) color else color.copy(alpha = 0.55f), shape).padding(8.dp) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text("vorrat", style = mono(13f, color = p.muted))
+                    if (pool.isEmpty()) Text("hier ablegen", style = sans(13f, color = p.muted))
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (id in pool) Chip(id, inBucket = false)
+                    }
+                }
+            }
         }
     }
     when {

@@ -4,6 +4,23 @@ Alle nennenswerten Änderungen an der Android-App. Format nach [Keep a Changelog
 
 Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den Inhalten für alle gilt: Android 0.4.0 stellt dasselbe dar wie iOS und Web 0.4.0. Reine Android-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.1] – 2026-11-30
+
+### Hinzugefügt
+- Ziehen und Ablegen in den interaktiven Schritten, zusätzlich zum Tippen (Tippen, Pfeile und Bildschirmleser bleiben wie bisher):
+  - `sort`: Eintrag an eine andere Position ziehen, die anderen rücken.
+  - `match`: rechtes Element auf ein linkes ziehen bildet das Paar; bestehende Paare beider Seiten werden gelöst.
+  - `fill`: Kachel auf eine Lücke ziehen (überschreibt, Kacheln bleiben mehrfach nutzbar).
+  - `sequence`: Nachricht aus dem Vorrat oder dem Diagramm auf einen Platz ziehen, gelegte zurück in den Vorrat. Auf einem belegten Platz tauschen die beiden die Plätze; kommt die gezogene aus dem Vorrat, geht die verdrängte in den Vorrat. Ein freier Platz nimmt die Nachricht wie beim Tippen am Ende der gelegten auf.
+  - `buckets`: Kachel aus dem Vorrat oder einer Kategorie in eine Kategorie oder zurück in den Vorrat ziehen.
+- Ziehen beginnt mit dem Finger nach kurzem Halten (200 ms), damit Wischen über den Elementen weiter scrollt; mit der Maus sofort ab der Berührungsschwelle. Das Element folgt angehoben mit Schatten, mögliche Ziele sind hervorgehoben, das Ziel unter dem Finger deutlich. Loslassen daneben legt es zurück (ohne Flug bei „Animationen entfernen“). Haptik beim Aufnehmen und Ablegen.
+- Gesperrte Elemente (richtig geprüft, feste Nachrichten, gelöster Schritt) lassen sich nicht ziehen. Fehlerzähler, Prüfen und „Lösung zeigen“ bleiben unverändert.
+- Tests: Ablage für alle fünf Typen über dieselben Funktionen wie das Tippen; `buckets` und `sort` werden unter Robolectric per Ziehgeste gelöst.
+
+### Geändert
+- Lesbarkeit in diesen Schritten: Positionsnummern, Zeilennummern, Sprach-Etikett, Paar-Nummern und Nachrichtentexte mindestens 13 sp und nicht mehr in der blassesten Farbe.
+- versionName 0.8.1, versionCode 6.
+
 ## [0.8.0] – 2026-11-30
 
 ### Hinzugefügt

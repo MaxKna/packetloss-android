@@ -87,7 +87,7 @@ private fun CodeLines(
         if (!lang.isNullOrEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 10.dp)) {
                 Box(Modifier.weight(1f))
-                Text(lang, style = mono(11f, color = p.muted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
+                Text(lang, style = mono(13f, color = p.muted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -97,7 +97,7 @@ private fun CodeLines(
                     .padding(bottom = if (lang.isNullOrEmpty()) 0.dp else 8.dp)) {
                     for (i in 0 until count) {
                         Row(row(i).fillMaxWidth().heightIn(min = 26.dp).padding(end = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}", style = mono(11.5f, color = p.faint), textAlign = TextAlign.End, modifier = Modifier.width(30.dp))
+                            Text("${i + 1}", style = mono(13f, color = p.muted), textAlign = TextAlign.End, modifier = Modifier.width(30.dp))
                             Box(Modifier.width(12.dp))
                             line(i)
                         }
@@ -132,24 +132,39 @@ fun FillView(S: SessionModel, step: LessonStep, color: Color) {
     val lines = FillCode.parse(step.code!!)
     val order = FillCode.ids(step.code)
     Header("entdecken · code-lücke", step, color)
-    Note(if (S.fillDone) "Alle Lücken stimmen." else "Tippe eine Kachel an, sie füllt die markierte Lücke. Gefüllte Lücke antippen wählt sie aus, nochmal antippen leert sie.")
-    CodeLines(step.lang, lines.size) { i ->
-        for (seg in lines[i]) when (seg) {
-            is FillSeg.Text -> CodeText(seg.s)
-            is FillSeg.Blank -> BlankBox(S, seg.id, order.indexOf(seg.id) + 1, color)
+    Note(if (S.fillDone) "Alle Lücken stimmen." else "Tippe eine Kachel an, sie füllt die markierte Lücke, oder halte sie kurz und ziehe sie in eine Lücke. Gefüllte Lücke antippen wählt sie aus, nochmal antippen leert sie.")
+    val drag = rememberDrag()
+
+    @Composable
+    fun TileFace(t: String, can: Boolean, modifier: Modifier = Modifier) {
+        val shape = RoundedCornerShape(8.dp)
+        Box(modifier.background(p.surface, shape).border(1.dp, if (can) p.line2 else p.line, shape).padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Text(t, style = mono(14f, FontWeight.Medium, if (can) p.ink else p.muted), softWrap = false)
         }
     }
-    if (!S.fillDone) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (t in step.tiles!!) {
-                val shape = RoundedCornerShape(8.dp)
-                val can = S.fillSel != null || !S.fillComplete
-                Box(
-                    Modifier.background(p.surface, shape).border(1.dp, if (can) p.line2 else p.line, shape)
-                        .clickable(enabled = can, role = Role.Button) { S.fillTile(t) }
-                        .semantics { contentDescription = "Kachel $t" }
-                        .padding(horizontal = 12.dp, vertical = 8.dp),
-                ) { Text(t, style = mono(14f, FontWeight.Medium, if (can) p.ink else p.faint), softWrap = false) }
+
+    DragHost(drag) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            CodeLines(step.lang, lines.size) { i ->
+                for (seg in lines[i]) when (seg) {
+                    is FillSeg.Text -> CodeText(seg.s)
+                    is FillSeg.Blank -> BlankBox(S, seg.id, order.indexOf(seg.id) + 1, color, drag)
+                }
+            }
+            if (!S.fillDone) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (t in step.tiles!!) {
+                        val can = S.fillSel != null || !S.fillComplete
+                        // Ziehen geht immer (überschreibt die Lücke), Tippen nur mit Ziel
+                        TileFace(t, can || drag.item == "ft:$t", Modifier
+                            .dragSource(drag, "ft:$t", enabled = true,
+                                accept = { k -> (k as String).startsWith("fb:") },
+                                onDrop = { k -> S.fillDrop(t, (k as String).removePrefix("fb:")) },
+                                ghost = { TileFace(t, true) })
+                            .clickable(enabled = can, role = Role.Button) { S.fillTile(t) }
+                            .semantics { contentDescription = "Kachel $t" })
+                    }
+                }
             }
         }
     }
@@ -164,23 +179,30 @@ fun FillView(S: SessionModel, step: LessonStep, color: Color) {
 }
 
 @Composable
-private fun BlankBox(S: SessionModel, id: String, n: Int, color: Color) {
+private fun BlankBox(S: SessionModel, id: String, n: Int, color: Color, drag: DragState) {
     LocalTick.current
     val p = pal
     val v = S.fillVals[id]
     val mark = S.fillMarks[id]
     val sel = S.fillSel == id && !S.fillDone
+    val open = !S.fillDone && mark != true
+    val over = open && drag.hover == "fb:$id"
+    val target = open && drag.active
     val shape = RoundedCornerShape(5.dp)
     val (bg, border) = when {
+        over -> color.copy(alpha = 0.22f) to color
         mark == true -> p.okSoft to p.ok
         mark == false -> p.badSoft to p.bad
         sel -> color.copy(alpha = 0.14f) to color
+        target -> p.surface to color.copy(alpha = 0.55f)
         else -> p.surface to p.line2
     }
     val sym = when (mark) { true -> " ✓"; false -> " ✗"; null -> "" }
     Box(
-        Modifier.padding(horizontal = 2.dp).widthIn(min = 40.dp).background(bg, shape).border(if (sel || mark != null) 2.dp else 1.dp, border, shape)
-            .clickable(enabled = !S.fillDone && mark != true, role = Role.Button) { S.fillTapBlank(id) }
+        Modifier.padding(horizontal = 2.dp).widthIn(min = 40.dp)
+            .then(if (open) Modifier.dropTarget(drag, "fb:$id") else Modifier)
+            .background(bg, shape).border(if (sel || mark != null || target) 2.dp else 1.dp, border, shape)
+            .clickable(enabled = open, role = Role.Button) { S.fillTapBlank(id) }
             .semantics {
                 contentDescription = "Lücke $n: ${v ?: "leer"}"
                 selected = sel
@@ -511,72 +533,118 @@ fun SequenceView(S: SessionModel, step: LessonStep, color: Color) {
     val idx = actors.withIndex().associate { (i, a) -> a.id to i }
     fun label(id: String) = actors.firstOrNull { it.id == id }?.label ?: id
     Header("entdecken · ablaufdiagramm", step, color)
-    Note(if (S.seqDone) "Die Reihenfolge stimmt." else "Tippe die Nachrichten der Reihe nach an. Eine gelegte Nachricht antippen nimmt sie zurück.")
+    Note(if (S.seqDone) "Die Reihenfolge stimmt." else "Tippe die Nachrichten der Reihe nach an, oder halte eine kurz und ziehe sie auf einen Platz. Eine gelegte Nachricht antippen nimmt sie zurück.")
     val slots = S.seqSlots(step)
     val shape = RoundedCornerShape(12.dp)
-    BoxWithConstraints(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(vertical = 10.dp)) {
-        val wDp = maxWidth
-        val n = actors.size
-        fun xDp(i: Int): Dp = wDp * ((i + 0.5f) / n)
-        Column {
-            Row(Modifier.fillMaxWidth()) {
-                for (a in actors) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
-                    Text(a.label, style = sans(13f, FontWeight.SemiBold, p.ink), textAlign = TextAlign.Center, maxLines = 2,
-                        modifier = Modifier.padding(horizontal = 4.dp).background(p.sunk, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
-                }
-            }
-            slots.forEachIndexed { i, id ->
-                val m = id?.let { msgs[it] }
-                val isFixed = id != null && id in fixed
-                val col = when { S.seqDone -> p.ok; isFixed -> p.muted; else -> color }
-                val removable = m != null && !isFixed && !S.seqDone
-                Box(
-                    Modifier.fillMaxWidth().heightIn(min = 46.dp)
-                        .clickable(enabled = removable, role = Role.Button) { S.seqRemove(id!!) }
-                        .semantics(mergeDescendants = true) {
-                            contentDescription = if (m == null) "Platz ${i + 1}: frei"
-                            else "Nachricht ${i + 1}: ${m.text}, ${label(m.from)} an ${label(m.to)}" + if (isFixed) ", fest" else ""
-                            if (S.seqDone) stateDescription = "richtig"
-                        },
-                ) {
-                    Canvas(Modifier.matchParentSize()) {
-                        val xs = (0 until n).map { (it + 0.5f) / n * size.width }
-                        for (x in xs) drawLine(p.line2, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                        val y = size.height - 10.dp.toPx()
-                        if (m == null) {
-                            drawLine(p.line2, Offset(xs.first(), y), Offset(xs.last(), y), 1.5.dp.toPx(),
-                                pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
-                        } else arrow(xs[idx[m.from]!!], xs[idx[m.to]!!], y, col)
-                    }
-                    Text(if (S.seqDone) "✓" else "${i + 1}", style = mono(11f, FontWeight.SemiBold, if (S.seqDone) p.ok else p.faint),
-                        modifier = Modifier.padding(start = 6.dp, top = 4.dp))
-                    if (m != null) {
-                        val a = xDp(idx[m.from]!!)
-                        val b = xDp(idx[m.to]!!)
-                        val span = max(abs((a - b).value), 170f).dp.coerceAtMost(wDp - 24.dp)
-                        val left = (((a + b) / 2) - span / 2).coerceIn(20.dp, max(20f, (wDp - span).value).dp)
-                        Text(m.text, style = sans(12.5f, FontWeight.Medium, if (isFixed) p.muted else p.ink, lh = 1.25f), textAlign = TextAlign.Center,
-                            modifier = Modifier.offset(x = left).width(span).padding(top = 4.dp, bottom = 16.dp))
-                    }
-                }
-            }
+    val drag = rememberDrag()
+    val dragged = (drag.item as? String)?.substringAfter(':')
+    val fromDiagram = (drag.item as? String)?.startsWith("ss:") == true
+
+    @Composable
+    fun MsgCard(id: String, modifier: Modifier = Modifier) {
+        val m = msgs[id]!!
+        val sh = RoundedCornerShape(10.dp)
+        Column(
+            modifier.fillMaxWidth().background(p.surface, sh).border(1.dp, p.line2, sh).padding(horizontal = 12.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(m.text, style = sans(14.5f, color = p.ink))
+            Text("${label(m.from)} → ${label(m.to)}", style = mono(13f, color = p.muted))
         }
     }
-    if (!S.seqDone && S.seqRest.isNotEmpty()) {
-        Text("vorrat", style = mono(12f, color = p.muted))
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            for (id in S.seqRest) {
-                val m = msgs[id]!!
-                val sh = RoundedCornerShape(10.dp)
+
+    /** Ziele, die eine gezogene Nachricht annimmt: freie oder belegte, nicht feste Plätze außer dem eigenen, Vorrat nur für gelegte */
+    fun accepts(id: String, k: Any): Boolean {
+        val key = k as String
+        if (key == "seqpool") return id in S.seqPlaced
+        val i = key.removePrefix("slot:").toIntOrNull() ?: return false
+        val there = slots.getOrNull(i)
+        return there != id && there !in fixed
+    }
+
+    DragHost(drag) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(vertical = 10.dp)) {
+                val wDp = maxWidth
+                val n = actors.size
+                fun xDp(i: Int): Dp = wDp * ((i + 0.5f) / n)
+                Column {
+                    Row(Modifier.fillMaxWidth()) {
+                        for (a in actors) Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            Text(a.label, style = sans(13f, FontWeight.SemiBold, p.ink), textAlign = TextAlign.Center, maxLines = 2,
+                                modifier = Modifier.padding(horizontal = 4.dp).background(p.sunk, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 5.dp))
+                        }
+                    }
+                    slots.forEachIndexed { i, id ->
+                        val m = id?.let { msgs[it] }
+                        val isFixed = id != null && id in fixed
+                        val col = when { S.seqDone -> p.ok; isFixed -> p.muted; else -> color }
+                        val removable = m != null && !isFixed && !S.seqDone
+                        val open = !isFixed && !S.seqDone
+                        val over = drag.hover == "slot:$i"
+                        val target = open && dragged != null && dragged != id
+                        Box(
+                            Modifier.fillMaxWidth().heightIn(min = 46.dp)
+                                .then(if (open) Modifier.dropTarget(drag, "slot:$i") else Modifier)
+                                .background(if (over) color.copy(alpha = 0.16f) else if (target) color.copy(alpha = 0.06f) else Color.Transparent)
+                                .dragSource(drag, "ss:${id ?: ""}", enabled = removable,
+                                    accept = { k -> accepts(id!!, k) },
+                                    onDrop = { k -> S.seqDrop(id!!, (k as String).removePrefix("slot:").toIntOrNull()) },
+                                    ghost = { MsgCard(id!!) })
+                                .clickable(enabled = removable, role = Role.Button) { S.seqRemove(id!!) }
+                                .semantics(mergeDescendants = true) {
+                                    contentDescription = if (m == null) "Platz ${i + 1}: frei"
+                                    else "Nachricht ${i + 1}: ${m.text}, ${label(m.from)} an ${label(m.to)}" + if (isFixed) ", fest" else ""
+                                    if (S.seqDone) stateDescription = "richtig"
+                                },
+                        ) {
+                            Canvas(Modifier.matchParentSize()) {
+                                val xs = (0 until n).map { (it + 0.5f) / n * size.width }
+                                for (x in xs) drawLine(p.line2, Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+                                val y = size.height - 10.dp.toPx()
+                                if (m == null) {
+                                    drawLine(if (over) color else p.line2, Offset(xs.first(), y), Offset(xs.last(), y), 1.5.dp.toPx(),
+                                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx())))
+                                } else arrow(xs[idx[m.from]!!], xs[idx[m.to]!!], y, col)
+                            }
+                            Text(if (S.seqDone) "✓" else "${i + 1}", style = mono(13f, FontWeight.SemiBold, if (S.seqDone) p.ok else p.muted),
+                                modifier = Modifier.padding(start = 6.dp, top = 4.dp))
+                            if (m != null) {
+                                val a = xDp(idx[m.from]!!)
+                                val b = xDp(idx[m.to]!!)
+                                val span = max(abs((a - b).value), 170f).dp.coerceAtMost(wDp - 24.dp)
+                                val left = (((a + b) / 2) - span / 2).coerceIn(20.dp, max(20f, (wDp - span).value).dp)
+                                Text(m.text, style = sans(13f, FontWeight.Medium, if (isFixed) p.muted else p.ink, lh = 1.25f), textAlign = TextAlign.Center,
+                                    modifier = Modifier.offset(x = left).width(span).padding(top = 4.dp, bottom = 16.dp))
+                            }
+                        }
+                    }
+                }
+            }
+            // Vorrat ist auch Ablageziel; beim Ziehen aus dem Diagramm erscheint er auch leer
+            if (!S.seqDone && (S.seqRest.isNotEmpty() || fromDiagram)) {
+                val over = drag.hover == "seqpool"
+                val sh = RoundedCornerShape(12.dp)
                 Column(
-                    Modifier.fillMaxWidth().background(p.surface, sh).border(1.dp, p.line2, sh)
-                        .clickable(role = Role.Button) { S.seqPlace(id) }
-                        .semantics(mergeDescendants = true) { contentDescription = "${m.text}, ${label(m.from)} an ${label(m.to)}" }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                    Modifier.fillMaxWidth().dropTarget(drag, "seqpool")
+                        .then(if (fromDiagram) Modifier.background(if (over) color.copy(alpha = 0.14f) else p.bg, sh)
+                            .border(2.dp, if (over) color else color.copy(alpha = 0.55f), sh).padding(8.dp) else Modifier),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(m.text, style = sans(14.5f, color = p.ink))
-                    Text("${label(m.from)} → ${label(m.to)}", style = mono(11.5f, color = p.muted))
+                    Text("vorrat", style = mono(13f, color = p.muted))
+                    if (S.seqRest.isEmpty()) Text("hier ablegen", style = sans(13f, color = p.muted))
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        for (id in S.seqRest) {
+                            val m = msgs[id]!!
+                            MsgCard(id, Modifier
+                                .dragSource(drag, "sp:$id", enabled = true,
+                                    accept = { k -> accepts(id, k) },
+                                    onDrop = { k -> S.seqDrop(id, (k as String).removePrefix("slot:").toIntOrNull()) },
+                                    ghost = { MsgCard(id) })
+                                .clickable(role = Role.Button) { S.seqPlace(id) }
+                                .semantics(mergeDescendants = true) { contentDescription = "${m.text}, ${label(m.from)} an ${label(m.to)}" })
+                        }
+                    }
                 }
             }
         }
