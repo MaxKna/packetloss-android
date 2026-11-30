@@ -291,4 +291,29 @@ class SessionTest {
         assertEquals("r", S.focusNode)
         assertTrue(S.exploreReady)
     }
+
+    @Test fun rundgangOhneLernstand() {
+        val spec = basic().apply { checkFirst = listOf("a") }
+        val E = TestEngine(compose(source(spec))).E
+        E.startShowcase()
+        val S = E.session!!
+        assertEquals(SessionKind.SHOWCASE, S.kind)
+        assertEquals(listOf("check", "cardSearch", "q"), S.steps.map { it.name() })
+        assertEquals(listOf("check", "explore.cardSearch", "quiz"), S.showcase.map { it.type })
+        assertFalse(S.canSkip)
+        answer(S, true); S.next()
+        finishCards(S); S.next()
+        answer(S, false)
+        assertEquals(3, S.steps.size) // falsch: keine Wiederholung im Rundgang
+        S.next()
+        assertTrue(S.atEnd)
+        assertTrue(E.mem.isEmpty())
+        assertEquals(0, E.xpToday)
+    }
+
+    @Test fun rundgangEinzelnerTyp() {
+        val E = TestEngine(compose(source(basic()))).E
+        E.startShowcase("explore.cardSearch")
+        assertEquals(listOf("cardSearch"), E.session!!.steps.map { it.name() })
+    }
 }

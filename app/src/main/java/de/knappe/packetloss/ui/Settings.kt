@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.knappe.packetloss.BuildConfig
+import de.knappe.packetloss.kernel.Showcase
 import de.knappe.packetloss.kernel.Backup
 import de.knappe.packetloss.kernel.BackupError
 import de.knappe.packetloss.kernel.DeviceSettings
@@ -135,6 +136,31 @@ private fun LearnSection() {
                 ))
             }
         }
+        if (E.device.demo) ShowcaseList()
+    }
+}
+
+/** Demo-Modus: jeden Schritttyp mit einem echten Beispiel ansehen, ohne Bewertung */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ShowcaseList() {
+    val E = useE()
+    val p = pal
+    val items = Showcase.items(E.C).map { it.first }
+    if (items.isEmpty()) return
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text("Schritttypen ansehen", style = sans(15f, FontWeight.SemiBold, p.ink))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            val shape = RoundedCornerShape(8.dp)
+            val pill = @Composable { label: String, onClick: () -> Unit ->
+                Text(label, style = mono(13f, color = p.ink),
+                    modifier = Modifier.background(p.surface, shape).border(1.dp, p.line2, shape)
+                        .clickable(role = Role.Button, onClick = onClick).padding(horizontal = 14.dp, vertical = 7.dp))
+            }
+            pill("Alle nacheinander") { E.startShowcase() }
+            for (it in items) pill(it.label) { E.startShowcase(it.type) }
+        }
+        Note("Je ein Beispiel aus den Lektionen. Antworten zählen nicht für den Lernstand.")
     }
 }
 

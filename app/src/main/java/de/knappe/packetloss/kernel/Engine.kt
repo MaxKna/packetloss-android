@@ -479,6 +479,13 @@ class Engine(
         emit()
     }
 
+    /** Demo-Modus: Rundgang durch die Schritttypen (`type` = ein Typ, sonst alle) */
+    fun startShowcase(type: String? = null, rng: () -> Double = { Math.random() }) {
+        prompt = null
+        session = SessionModel(this, SessionKind.SHOWCASE, type, null, 0, rng)
+        emit()
+    }
+
     fun endSession() { session = null; emit() }
 
     // MARK: Navigation
