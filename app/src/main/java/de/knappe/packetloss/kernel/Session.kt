@@ -18,7 +18,8 @@ object Showcase {
         "explore.doubling" to "Verdoppeln", "predict" to "Vorhersage", "topology" to "Netzplan", "trace" to "Paketweg",
         "sort" to "Reihenfolge", "match" to "Zuordnen", "subnet" to "Subnetz-Rechner",
         "fill" to "Code-Lücke", "bugline" to "Fehler finden", "stepper" to "Schritt für Schritt", "gitgraph" to "Git-Graph",
-        "sequence" to "Ablaufdiagramm", "estimate" to "Schätzen", "quiz" to "Abfrage",
+        "sequence" to "Ablaufdiagramm", "estimate" to "Schätzen",
+        "buckets" to "Kategorien", "terminal" to "Terminal", "packet" to "Paket zerlegen", "sim" to "Simulation", "quiz" to "Abfrage",
     )
 
     /** Erstes Beispiel je Schritttyp, in der Reihenfolge der Lernpfade */
@@ -44,6 +45,7 @@ object Showcase {
                                 "subnet" -> if (StepCheck.subnetOk(st)) Step.Subnet(st) else null
                                 "trace" -> if (StepCheck.traceOk(st)) Step.Trace(st) else null
                                 in Step.TYPES_07 -> Step.of07(st)
+                                in Step.TYPES_08 -> Step.of08(st)
                                 "quiz" -> st.atoms?.firstOrNull { (C.atoms[it]?.qs?.size ?: 0) > 0 }?.let { Step.Q(it, 0, review = false, retry = false) }
                                 else -> null
                             }
@@ -96,10 +98,21 @@ sealed interface Step {
     data class Sequence(val p: LessonStep) : Step
     /** Schätzen mit Regler (0.7) */
     data class Estimate(val p: LessonStep) : Step
+    /** In Kategorien sortieren (0.8) */
+    data class Buckets(val p: LessonStep) : Step
+    /** Mini-Terminal (0.8) */
+    data class Terminal(val p: LessonStep) : Step
+    /** Paket zerlegen (0.8) */
+    data class Packet(val p: LessonStep) : Step
+    /** Simulation mit Regler (0.8) */
+    data class Sim(val p: LessonStep) : Step
 
     val isExploreOrPredict: Boolean
         get() = this is CardSearch || this is Doubling || this is Name || this is Predict || this is Topology ||
-            this is Sort || this is Match || this is Subnet || this is Trace || is07
+            this is Sort || this is Match || this is Subnet || this is Trace || is07 || is08
+
+    /** Einer der 0.8-Typen (mit „Lösung zeigen“) */
+    val is08: Boolean get() = this is Buckets || this is Terminal || this is Packet || this is Sim
 
     /** Einer der 0.7-Typen (mit „Lösung zeigen“) */
     val is07: Boolean get() = this is Fill || this is Bugline || this is Stepper || this is Git || this is Sequence || this is Estimate
@@ -117,6 +130,20 @@ sealed interface Step {
                 "gitgraph" -> Git(st)
                 "sequence" -> Sequence(st)
                 "estimate" -> Estimate(st)
+                else -> null
+            }
+        }
+
+        val TYPES_08 = setOf("buckets", "terminal", "packet", "sim")
+
+        /** Schritt eines 0.8-Typs, null wenn ungültig */
+        fun of08(st: LessonStep): Step? {
+            if (!Check08.ok(st)) return null
+            return when (st.type) {
+                "buckets" -> Buckets(st)
+                "terminal" -> Terminal(st)
+                "packet" -> Packet(st)
+                "sim" -> Sim(st)
                 else -> null
             }
         }
@@ -339,6 +366,54 @@ class SessionModel(
     var estDone = false
         private set
 
+    // buckets: Vorrat gemischt (IDs), Element → Eimer, Auswahl, fest einsortierte, bei der letzten Prüfung falsche
+    var bkOrder: List<String> = emptyList()
+        private set
+    val bkPlace = linkedMapOf<String, String>()
+    var bkSel: String? = null
+        private set
+    val bkLocked = linkedSetOf<String>()
+    /** Falsch einsortiert bei der letzten Prüfung; bleibt bis zur nächsten Bewegung sichtbar */
+    val bkWrong = linkedSetOf<String>()
+    var bkDone = false
+        private set
+
+    // terminal: aktueller Turn, Befehle gemischt, falsch gewählte im Turn (in Reihenfolge), Turns mit eingesetzter Lösung
+    var termTurn = 0
+        private set
+    var termOrder: List<String> = emptyList()
+        private set
+    val termWrong = linkedSetOf<String>()
+    val termRevealed = linkedSetOf<Int>()
+    var termDone = false
+        private set
+
+    // packet: aktuelle Frage, richtig markierte Felder, zuletzt falsch angetipptes Feld, Felder mit eingesetzter Lösung
+    var pktAsk = 0
+        private set
+    val pktRight = linkedSetOf<String>()
+    var pktWrong: String? = null
+        private set
+    /** Zuletzt richtig beantwortete Frage (Index) für ✓ und `why`, bis zum nächsten Tipp */
+    var pktLast: Int? = null
+        private set
+    val pktRevealed = linkedSetOf<Int>()
+    /** Nach dem Lösen angetipptes Feld (Beschriftung und Notiz) */
+    var pktFocus: String? = null
+        private set
+    var pktDone = false
+        private set
+
+    // sim: Reglerstellung, gewählte Option, Ergebnis der letzten Prüfung (null = nicht geprüft oder seitdem verändert)
+    var simIdx = 0
+        private set
+    var simPick: String? = null
+        private set
+    var simOk: Boolean? = null
+        private set
+    var simDone = false
+        private set
+
     // Ergebnis
     var finished = false
         private set
@@ -379,6 +454,7 @@ class SessionModel(
                         "subnet" -> if (StepCheck.subnetOk(st)) out += Step.Subnet(st)
                         "trace" -> if (StepCheck.traceOk(st)) out += Step.Trace(st)
                         in Step.TYPES_07 -> Step.of07(st)?.let { out += it }
+                        in Step.TYPES_08 -> Step.of08(st)?.let { out += it }
                         "predict" -> if (st.question != null) out += Step.Predict(st.question)
                         "quiz" -> for (id in st.atoms ?: emptyList()) {
                             if ((C.atoms[id]?.qs?.size ?: 0) > 0) out += Step.Q(id, engine.variantFor(id), review = false, retry = false)
@@ -474,6 +550,13 @@ class SessionModel(
                 seqPlaced.clear(); seqGood = null; seqDone = false
             }
             is Step.Estimate -> { estValue = Estimator.start(st.p); estVerdict = null; estDone = false }
+            is Step.Buckets -> {
+                bkOrder = shuffledNotIdentity(st.p.items!!.map { it.id!! })
+                bkPlace.clear(); bkSel = null; bkLocked.clear(); bkWrong.clear(); bkDone = false
+            }
+            is Step.Terminal -> { termTurn = 0; termWrong.clear(); termRevealed.clear(); termDone = false; termShuffle(st.p) }
+            is Step.Packet -> { pktAsk = 0; pktRight.clear(); pktWrong = null; pktLast = null; pktRevealed.clear(); pktFocus = null; pktDone = false }
+            is Step.Sim -> { simIdx = SimFmt.start(st.p); simPick = null; simOk = null; simDone = false }
             else -> Unit
         }
     }
@@ -725,6 +808,10 @@ class SessionModel(
             is Step.Sequence -> !seqDone && fails >= REVEAL_AFTER
             is Step.Estimate -> !estDone && fails >= REVEAL_AFTER
             is Step.Stepper -> stepAsk(c.p) != null && stepFrame !in stepAnswered && (stepFails[stepFrame] ?: 0) >= REVEAL_AFTER
+            is Step.Buckets -> !bkDone && fails >= REVEAL_AFTER
+            is Step.Terminal -> !termDone && fails >= REVEAL_AFTER
+            is Step.Packet -> !pktDone && fails >= REVEAL_AFTER
+            is Step.Sim -> !simDone && fails >= REVEAL_AFTER
             else -> false
         }
 
@@ -745,6 +832,17 @@ class SessionModel(
             }
             is Step.Estimate -> { estValue = c.p.answerNum!!; estVerdict = 0; estDone = true; revealed = true }
             is Step.Stepper -> { stepAnswered += stepFrame; stepRevealed += stepFrame; stepWrong.clear() }
+            is Step.Buckets -> {
+                for (it in c.p.items!!) { bkPlace[it.id!!] = it.bucket!!; bkLocked += it.id }
+                bkWrong.clear(); bkSel = null; bkDone = true; revealed = true
+            }
+            is Step.Terminal -> { termRevealed += termTurn; revealed = true; termAdvance(c.p) }
+            is Step.Packet -> { pktRevealed += pktAsk; revealed = true; pktSolve(c.p) }
+            is Step.Sim -> {
+                val a = c.p.ask!!
+                if (a.pick != null) simIdx = c.p.control!!.values.indexOf(a.pick.first()) else simPick = a.answer
+                simOk = true; simDone = true; revealed = true
+            }
             else -> return
         }
         changed()
@@ -956,8 +1054,141 @@ class SessionModel(
         changed()
     }
 
+    // MARK: buckets
+
+    /** Vorrat: noch nicht einsortierte Elemente in gemischter Reihenfolge */
+    val bkPool: List<String> get() = bkOrder.filter { it !in bkPlace }
+
+    val bkComplete: Boolean get() = bkOrder.isNotEmpty() && bkPool.isEmpty()
+
+    /** Elemente in Eimer [bucket], in der Reihenfolge des Einsortierens */
+    fun bkIn(bucket: String): List<String> = bkPlace.filterValues { it == bucket }.keys.toList()
+
+    /** Kachel antippen: im Vorrat auswählen (nochmal: abwählen), im Eimer zurück in den Vorrat. Feste bleiben liegen. */
+    fun bkTapItem(id: String) {
+        if (bkDone || current !is Step.Buckets || id !in bkOrder || id in bkLocked) return
+        if (bkPlace.remove(id) != null) { bkWrong.clear(); bkSel = null }
+        else bkSel = if (bkSel == id) null else id
+        changed()
+    }
+
+    /** Eimer antippen: ausgewählte Kachel hineinlegen */
+    fun bkTapBucket(bucket: String) {
+        val st = current as? Step.Buckets ?: return
+        val sel = bkSel ?: return
+        if (bkDone || st.p.buckets!!.none { it.id == bucket }) return
+        bkPlace[sel] = bucket; bkSel = null; bkWrong.clear()
+        changed()
+    }
+
+    fun bkCheck() {
+        val st = current as? Step.Buckets ?: return
+        if (bkDone || !bkComplete) return
+        bkWrong.clear()
+        for (it in st.p.items!!) {
+            val id = it.id!!
+            if (bkPlace[id] == it.bucket) bkLocked += id else { bkPlace.remove(id); bkWrong += id }
+        }
+        bkSel = null
+        if (bkWrong.isEmpty()) bkDone = true else fails++
+        changed()
+    }
+
+    // MARK: terminal
+
+    private fun termShuffle(p: LessonStep) {
+        termOrder = p.turns!!.getOrNull(termTurn)?.let { t -> shuffledNotIdentity(t.options.map { it.cmd }) } ?: emptyList()
+    }
+
+    /** Aktueller Turn, null wenn fertig */
+    fun termCurrent(p: LessonStep): TermTurn? = if (termDone) null else p.turns!!.getOrNull(termTurn)
+
+    /** Bisher richtig ausgeführte Turns (für den Verlauf) */
+    val termHistory: Int get() = if (termDone) (current as? Step.Terminal)?.p?.turns?.size ?: termTurn else termTurn
+
+    /** Zuletzt falsch gewählter Befehl im aktuellen Turn */
+    val termLast: String? get() = termWrong.lastOrNull()
+
+    private fun termAdvance(p: LessonStep) {
+        termWrong.clear(); fails = 0
+        if (termTurn >= p.turns!!.size - 1) termDone = true
+        else { termTurn++; termShuffle(p) }
+    }
+
+    /** Befehl antippen = ausführen. Falsch gewählte sind gesperrt. */
+    fun termRun(cmd: String) {
+        val st = current as? Step.Terminal ?: return
+        val t = termCurrent(st.p) ?: return
+        val o = t.options.firstOrNull { it.cmd == cmd } ?: return
+        if (cmd in termWrong) return
+        if (o.ok) termAdvance(st.p) else { termWrong += cmd; fails++ }
+        changed()
+    }
+
+    // MARK: packet
+
+    fun pktCurrent(p: LessonStep): PacketAsk? = if (pktDone) null else p.asks!!.getOrNull(pktAsk)
+
+    private fun pktSolve(p: LessonStep) {
+        val a = p.asks!![pktAsk]
+        pktRight += a.answer; pktWrong = null; pktLast = pktAsk; fails = 0
+        if (pktAsk >= p.asks.size - 1) pktDone = true else pktAsk++
+    }
+
+    /** Feld antippen: während der Fragen eine Antwort, danach Beschriftung und Notiz zeigen */
+    fun pktTap(id: String) {
+        val st = current as? Step.Packet ?: return
+        if (st.p.fields!!.none { it.id == id }) return
+        if (pktDone) { pktFocus = if (pktFocus == id) null else id; changed(); return }
+        val a = pktCurrent(st.p) ?: return
+        pktLast = null
+        if (id == a.answer) pktSolve(st.p) else { pktWrong = id; fails++ }
+        changed()
+    }
+
+    /** Darf die Beschriftung von Feld [id] gezeigt werden (`hide`: erst nach richtiger Antwort, nach dem Lösen alle) */
+    fun pktLabelShown(p: LessonStep, id: String): Boolean = p.hide != true || pktDone || id in pktRight
+
+    // MARK: sim
+
+    fun simSet(i: Int) {
+        val st = current as? Step.Sim ?: return
+        val v = i.coerceIn(0, st.p.control!!.values.size - 1)
+        if (v != simIdx) { simIdx = v; if (!simDone && st.p.ask!!.pick != null) simOk = null }
+        changed()
+    }
+
+    fun simNudge(dir: Int) = simSet(simIdx + dir)
+
+    fun simSelect(o: String) {
+        val st = current as? Step.Sim ?: return
+        val opts = st.p.ask!!.options ?: return
+        if (simDone || o !in opts) return
+        if (o != simPick) { simPick = o; simOk = null }
+        changed()
+    }
+
+    /** Prüfen ist bei `options` erst nach einer Wahl möglich */
+    val simCanCheck: Boolean get() = (current as? Step.Sim)?.p?.ask?.let { it.pick != null || simPick != null } == true
+
+    fun simCheck() {
+        val st = current as? Step.Sim ?: return
+        if (simDone || !simCanCheck) return
+        // erneutes Prüfen ohne Änderung zählt nicht als Fehlversuch
+        if (simOk == false) return
+        val a = st.p.ask!!
+        val right = if (a.pick != null) st.p.control!!.values[simIdx] in a.pick else simPick == a.answer
+        simOk = right
+        if (right) simDone = true else fails++
+        changed()
+    }
+
     val exploreReady: Boolean
         get() = when (val c = current) {
+            is Step.Buckets -> bkDone
+            is Step.Terminal -> termDone
+            is Step.Packet -> pktDone
+            is Step.Sim -> simDone
             is Step.Fill -> fillDone
             is Step.Bugline -> bugDone
             is Step.Stepper -> stepDone(c.p)

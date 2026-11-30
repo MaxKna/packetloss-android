@@ -72,7 +72,8 @@ data class Atom(
     val qs: List<Question>,
 )
 
-/** Eintrag in `items`: bei `name` Symbol, Name und Beschreibung; bei `sort` ID und Text (in richtiger Reihenfolge). */
+/** Eintrag in `items`: bei `name` Symbol, Name und Beschreibung; bei `sort` ID und Text (in richtiger Reihenfolge);
+ *  bei `buckets` ID, Text, richtiger Eimer und optional warum. */
 @Serializable
 data class StepItem(
     val symbol: String? = null,
@@ -81,6 +82,8 @@ data class StepItem(
     val image: String? = null,
     val id: String? = null,
     val text: String? = null,
+    val bucket: String? = null,
+    val why: String? = null,
 )
 
 /** Paar bei `match`: links fest, rechts gemischt */
@@ -100,9 +103,19 @@ data class TopoNode(val id: String, val kind: String, val label: String, val x: 
 data class TopoLink(val a: String, val b: String, val label: String? = null, val style: String? = null)
 
 /** Frage in einem Erkunden-Schritt (wird nicht bewertet): bei `topology`/`trace` das richtige Gerät antippen (`answer`),
- *  bei `subnet` das richtige Präfix einstellen (`prefix`). */
+ *  bei `subnet` das richtige Präfix einstellen (`prefix`). Bei `sim` (0.8) steht die Frage in `q`, dazu genau eins von
+ *  `options` + `answer` oder `pick` (richtige Reglerwerte). */
 @Serializable
-data class StepAsk(val prompt: String, val answer: String? = null, val prefix: Int? = null, val explain: String? = null)
+data class StepAsk(
+    val prompt: String = "",
+    val answer: String? = null,
+    val prefix: Int? = null,
+    val explain: String? = null,
+    val q: String? = null,
+    val options: List<String>? = null,
+    val pick: List<String>? = null,
+    val why: String? = null,
+)
 
 /** Lücke bei `fill`: `{{id}}` im Code, richtige Kachel, optional ein Hinweis bei falscher Antwort */
 @Serializable
@@ -144,6 +157,40 @@ data class SeqMessage(val id: String, val from: String, val to: String, val text
 /** Toleranz bei `estimate`: genau eins von beiden */
 @Serializable
 data class Tolerance(val abs: Double? = null, val factor: Double? = null)
+
+// Pflichtfelder der 0.8-Typen mit Standardwerten: Fehlt eins, ist nur der Schritt ungültig (Check08), nicht das ganze Paket.
+
+/** Eimer bei `buckets` */
+@Serializable
+data class Bucket(val id: String, val label: String = "")
+
+/** Befehl bei `terminal`: Ausgabe (darf leer sein), genau einer je Turn mit `ok` */
+@Serializable
+data class TermOption(val cmd: String, val out: String = "", val ok: Boolean = false, val why: String? = null)
+
+/** Ein Schritt im Mini-Terminal: Aufgabe, Befehle zur Wahl, optional Kommentar nach dem richtigen */
+@Serializable
+data class TermTurn(val task: String = "", val options: List<TermOption> = emptyList(), val after: String? = null)
+
+/** Feld bei `packet`: `span` Spalten des Rasters */
+@Serializable
+data class PacketField(val id: String, val label: String = "", val span: Int = 0, val value: String? = null, val note: String? = null)
+
+/** Frage bei `packet`: `answer` ist eine Feld-ID */
+@Serializable
+data class PacketAsk(val q: String = "", val answer: String = "", val why: String? = null)
+
+/** Regler bei `sim`: Rasten mit Beschriftung, Startindex */
+@Serializable
+data class SimControl(val label: String = "", val unit: String? = null, val values: List<String> = emptyList(), val start: Int? = null)
+
+/** Messgröße bei `sim`; mit `max` als Balken */
+@Serializable
+data class SimMetric(val id: String, val label: String = "", val unit: String? = null, val max: Double? = null)
+
+/** Zustand bei `sim` je Reglerstellung: Wert je Metrik (Zahl oder Text), optional Kommentar */
+@Serializable
+data class SimState(val values: Map<String, JsonElement> = emptyMap(), val text: String? = null)
 
 /** Ein Schritt einer Lektion. Unbekannte Typen überspringt die App. */
 @Serializable
@@ -202,6 +249,22 @@ data class LessonStep(
     val tolerance: Tolerance? = null,
     val step: Double? = null,
     val decimals: Int? = null,
+    // 0.8: buckets, terminal, packet, sim
+    val buckets: List<Bucket>? = null,
+    /** terminal: Text über dem Terminal */
+    val intro: String? = null,
+    val turns: List<TermTurn>? = null,
+    /** packet: Überschrift des Rasters */
+    val name: String? = null,
+    /** packet: Spalten je Zeile */
+    val width: Int? = null,
+    val fields: List<PacketField>? = null,
+    val asks: List<PacketAsk>? = null,
+    /** packet: Beschriftungen erst nach richtiger Antwort zeigen */
+    val hide: Boolean? = null,
+    val control: SimControl? = null,
+    val metrics: List<SimMetric>? = null,
+    val states: List<SimState>? = null,
 ) {
     private val answerPrim: JsonPrimitive? get() = answer as? JsonPrimitive
     /** bugline: Zeilennummer (1-basiert) */
@@ -213,7 +276,7 @@ data class LessonStep(
 }
 
 val knownStepTypes = setOf("check", "explore.cardSearch", "explore.doubling", "predict", "name", "quiz", "topology", "sort", "match", "subnet", "trace",
-    "fill", "bugline", "stepper", "gitgraph", "sequence", "estimate")
+    "fill", "bugline", "stepper", "gitgraph", "sequence", "estimate", "buckets", "terminal", "packet", "sim")
 
 @Serializable
 data class Lesson(

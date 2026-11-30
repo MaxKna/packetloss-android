@@ -10,6 +10,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.printToString
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import de.knappe.packetloss.kernel.Content
 import de.knappe.packetloss.kernel.Engine
 import de.knappe.packetloss.kernel.MemoryStore
@@ -88,7 +89,7 @@ class UiSmokeTest {
                     is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
                     is Step.Doubling -> S.doubleN()
                     is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace, is Step.Fill, is Step.Bugline, is Step.Stepper,
-                    is Step.Git, is Step.Sequence, is Step.Estimate -> solve05(S)
+                    is Step.Git, is Step.Sequence, is Step.Estimate, is Step.Buckets, is Step.Terminal, is Step.Packet, is Step.Sim -> solve05(S)
                     is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) } }
                     is Step.Q, is Step.Predict, is Step.Check -> S.select(S.question(st)!!.answerIndex!!)
                     else -> Unit
@@ -133,7 +134,7 @@ class UiSmokeTest {
                         is Step.CardSearch -> if (st.p.sorted == true) { while (!S.found) S.flipSorted((S.lo + S.hi) / 2) } else finishCards(S)
                         is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
                         is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace, is Step.Fill, is Step.Bugline, is Step.Stepper,
-                        is Step.Git, is Step.Sequence, is Step.Estimate -> solve05(S)
+                        is Step.Git, is Step.Sequence, is Step.Estimate, is Step.Buckets, is Step.Terminal, is Step.Packet, is Step.Sim -> solve05(S)
                         is Step.Topology -> { st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }; st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) } }
                         is Step.Q, is Step.Predict, is Step.Check, is Step.Cp -> {
                             val q = S.question(st)!!
@@ -327,6 +328,113 @@ class UiSmokeTest {
             } else shown("lösung")
             click("Weiter")
         }
+        assertTrue(S.current is Step.Q)
+    }
+    /** Beispielpaket, Lektion 4: die vier 0.8-Schritte */
+    private fun sampleLesson08(dark: Boolean): de.knappe.packetloss.kernel.SessionModel {
+        val C = Content(readCandidates(fsReader(File(repoRoot, "app/src/main/assets/content")), listOf("sample"), BuildConfig.VERSION_NAME))
+        val E = Engine(C, MemoryStore(), { local(2026, 11, 30, 9) }, { ZONE })
+        mount(E, dark)
+        rule.runOnIdle { E.startSection(SessionKind.LESSON, "demo", 3) }
+        rule.waitForIdle()
+        return E.session!!
+    }
+
+    /** Kategorie antippen per Semantik-Aktion (ein Klick in die Mitte träfe eine schon einsortierte Kachel) */
+    private fun bucket(label: String) {
+        rule.onNode(androidx.compose.ui.test.hasContentDescription("Kategorie $label", substring = true)).performScrollTo()
+            .performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
+        rule.waitForIdle()
+    }
+
+    /** Text im waagerecht scrollbaren Terminal: performScrollTo scrollt dort nur waagerecht, also nur Vorhandensein prüfen */
+    private fun exists(t: String) =
+        assertTrue(t, rule.onAllNodesWithText(t, substring = true).fetchSemanticsNodes().isNotEmpty())
+
+    @Test fun schritte08UeberDieBedienung() {
+        val S = sampleLesson08(dark = false)
+        // buckets: Router falsch, Rest richtig, prüfen, dann korrigieren
+        shown("entdecken · kategorien")
+        shown("Erst alles einsortieren")
+        val target = mapOf("mac" to "Schicht 2", "switch" to "Schicht 2", "ip" to "Schicht 3", "router" to "Schicht 2", "ttl" to "Schicht 3", "port" to "Schicht 4")
+        val text = mapOf("mac" to "MAC-Adresse", "switch" to "Switch", "ip" to "IP-Adresse", "router" to "Router", "ttl" to "TTL", "port" to "Portnummer")
+        for ((id, b) in target) {
+            desc("Kachel ${text[id]}")
+            bucket(b)
+        }
+        assertTrue("${S.bkPlace} sel=${S.bkSel}\n" + rule.onRoot().printToString(), S.bkComplete)
+        click("Prüfen")
+        shown("Ein Router entscheidet anhand der Ziel-IP-Adresse")
+        desc("Kachel Router")
+        bucket("Schicht 3")
+        click("Prüfen")
+        assertTrue(S.bkDone)
+        shown("Schicht 2 bringt Rahmen")
+        click("Weiter")
+        // terminal: erst ein falscher Befehl mit Ausgabe, dann die richtigen
+        shown("entdecken · terminal")
+        shown("Bekommt der Name überhaupt eine Adresse?")
+        desc("Befehl ip -br addr")
+        exists("198.51.100.20/24")
+        shown("Zeigt nur die eigenen Adressen")
+        desc("Befehl dig +short intern.example")
+        exists("# DNS funktioniert")
+        desc("Befehl nc -zv 192.0.2.5 443")
+        exists("Connection refused")
+        shown("Schicht für Schicht")
+        click("Weiter")
+        // packet: falsch, dann die drei Fragen
+        shown("entdecken · paket zerlegen")
+        shown("Welches Feld verhindert")
+        desc("Feld Protokoll, Wert 6, 8 Bit")
+        shown("Das ist Protokoll.")
+        desc("Feld TTL, Wert 64, 8 Bit")
+        shown("Erreicht die TTL 0")
+        desc("Feld Quelladresse, Wert 192.0.2.10, 32 Bit")
+        desc("Feld Protokoll, Wert 6, 8 Bit")
+        shown("Router lesen nur den Kopf")
+        click("Weiter")
+        // sim: Regler auf 1 % per +, erst zu wenig
+        shown("entdecken · simulation")
+        rule.onNodeWithContentDescription("Durchsatz: 95 Mbit/s").performScrollTo().assertIsDisplayed()
+        desc("Paketverlust größer")
+        rule.onNodeWithContentDescription("Durchsatz: 71 Mbit/s").performScrollTo().assertIsDisplayed()
+        click("Prüfen")
+        shown("Noch nicht – probier den Regler aus.")
+        desc("Paketverlust größer"); desc("Paketverlust größer")
+        rule.onNodeWithContentDescription("Durchsatz: 7 Mbit/s").performScrollTo().assertIsDisplayed()
+        click("Prüfen")
+        shown("Schon 0,1 % Verlust")
+        click("Weiter")
+        assertTrue(S.current is Step.Q)
+    }
+
+    @Test fun schritte08LoesungZeigenDunkel() {
+        val S = sampleLesson08(dark = true)
+        rule.runOnIdle { for (id in S.bkPool) { S.bkTapItem(id); S.bkTapBucket("l4") }; S.bkCheck() }
+        rule.runOnIdle { for (id in S.bkPool.toList()) { S.bkTapItem(id); S.bkTapBucket("l4") }; S.bkCheck() }
+        rule.waitForIdle()
+        click("Lösung zeigen")
+        shown("Switch → Schicht 2 · Sicherung")
+        click("Weiter")
+        // terminal: zwei falsche je Turn, Lösung zweimal
+        repeat(2) {
+            rule.runOnIdle { val t = S.termCurrent((S.current as Step.Terminal).p)!!; t.options.filter { !it.ok }.take(2).forEach { S.termRun(it.cmd) } }
+            rule.waitForIdle()
+            click("Lösung zeigen")
+        }
+        assertEquals(2, rule.onAllNodesWithText("# Lösung eingesetzt").fetchSemanticsNodes().size)
+        shown("Schicht für Schicht")
+        click("Weiter")
+        rule.runOnIdle { repeat(3) { S.pktTap("ver"); S.pktTap("ihl"); S.reveal() } }
+        rule.waitForIdle()
+        shown("Router lesen nur den Kopf")
+        click("Weiter")
+        rule.runOnIdle { S.simCheck(); S.simNudge(1); S.simCheck() }
+        rule.waitForIdle()
+        click("Lösung zeigen")
+        shown("Lösung: 0,1 %")
+        click("Weiter")
         assertTrue(S.current is Step.Q)
     }
 }

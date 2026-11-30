@@ -1,6 +1,6 @@
 {
  "section": "demo",
- "version": 2,
+ "version": 3,
  "atoms": [
   {
    "id": "demo-vergleich",
@@ -162,6 +162,65 @@
       }
      ],
      "explain": "fak(4), fak(3), fak(2) und fak(1): Bei 1 greift der Abbruch."
+    }
+   ]
+  },
+  {
+   "id": "demo-ttl",
+   "rev": 1,
+   "status": "draft",
+   "source": "ai",
+   "concept": "Jeder Router zieht von der TTL im IP-Kopf 1 ab; erreicht sie 0, verwirft er das Paket. So kreist kein Paket ewig.",
+   "title": "TTL",
+   "requires": [],
+   "variants": [
+    {
+     "id": "a",
+     "kind": "recall",
+     "type": "choice",
+     "prompt": "Was macht ein Router mit einem Paket, dessen TTL nach dem Abziehen 0 erreicht?",
+     "options": [
+      {
+       "id": "a",
+       "text": "Er verwirft es und meldet das meist per ICMP",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "Er setzt die TTL zurück auf 64 und sendet es",
+       "why": "Dann könnte ein Paket in einer Schleife ewig kreisen."
+      },
+      {
+       "id": "c",
+       "text": "Er schickt es unverändert an den Absender",
+       "why": "Das Paket selbst geht nicht zurück, höchstens eine ICMP-Meldung."
+      }
+     ],
+     "explain": "Bei TTL 0 ist Schluss: Der Router verwirft das Paket und schickt meist „Time Exceeded“ zurück. traceroute nutzt genau das."
+    },
+    {
+     "id": "b",
+     "kind": "transfer",
+     "type": "choice",
+     "prompt": "Ein Paket startet mit TTL 64 und kommt nach 3 Routern an. Welche TTL steht beim Empfänger im Kopf?",
+     "options": [
+      {
+       "id": "a",
+       "text": "61",
+       "correct": true
+      },
+      {
+       "id": "b",
+       "text": "64",
+       "why": "Jeder der 3 Router zieht 1 ab."
+      },
+      {
+       "id": "c",
+       "text": "67",
+       "why": "Die TTL zählt nach unten, nicht nach oben."
+      }
+     ],
+     "explain": "64 − 3 = 61. Am Ziel lässt sich so sogar abschätzen, wie viele Router dazwischen lagen."
     }
    ]
   }
@@ -575,6 +634,317 @@
      "type": "quiz",
      "atoms": [
       "demo-abbruch"
+     ]
+    }
+   ]
+  },
+  {
+   "index": 3,
+   "steps": [
+    {
+     "type": "buckets",
+     "title": "Wer arbeitet auf welcher Schicht?",
+     "lead": "Sortiere die Begriffe der passenden Schicht zu.",
+     "buckets": [
+      {
+       "id": "l2",
+       "label": "Schicht 2 · Sicherung"
+      },
+      {
+       "id": "l3",
+       "label": "Schicht 3 · Vermittlung"
+      },
+      {
+       "id": "l4",
+       "label": "Schicht 4 · Transport"
+      }
+     ],
+     "items": [
+      {
+       "id": "mac",
+       "text": "MAC-Adresse",
+       "bucket": "l2"
+      },
+      {
+       "id": "switch",
+       "text": "Switch",
+       "bucket": "l2",
+       "why": "Ein Switch leitet nach MAC-Adressen weiter, ohne in den IP-Kopf zu schauen."
+      },
+      {
+       "id": "ip",
+       "text": "IP-Adresse",
+       "bucket": "l3"
+      },
+      {
+       "id": "router",
+       "text": "Router",
+       "bucket": "l3",
+       "why": "Ein Router entscheidet anhand der Ziel-IP-Adresse, wohin das Paket geht."
+      },
+      {
+       "id": "ttl",
+       "text": "TTL",
+       "bucket": "l3",
+       "why": "Die TTL steht im IP-Kopf; jeder Router zieht 1 ab."
+      },
+      {
+       "id": "port",
+       "text": "Portnummer",
+       "bucket": "l4",
+       "why": "Ports unterscheiden Anwendungen auf demselben Gerät – das ist Aufgabe von TCP und UDP."
+      }
+     ],
+     "explain": "Schicht 2 bringt Rahmen zum nächsten Gerät im selben Netz, Schicht 3 findet den Weg über Netze hinweg, Schicht 4 liefert an die richtige Anwendung."
+    },
+    {
+     "type": "terminal",
+     "title": "Ist der Server erreichbar?",
+     "lead": "Untersuch das Problem Befehl für Befehl.",
+     "lang": "bash",
+     "prompt": "pc:~$",
+     "intro": "Die Webseite https://intern.example lädt nicht. Dein Rechner hat die Adresse 198.51.100.20.",
+     "turns": [
+      {
+       "task": "Bekommt der Name überhaupt eine Adresse?",
+       "options": [
+        {
+         "cmd": "dig +short intern.example",
+         "out": "192.0.2.5",
+         "ok": true
+        },
+        {
+         "cmd": "ping -c 2 intern.example",
+         "out": "PING intern.example (192.0.2.5) 56(84) bytes of data.\n64 bytes from intern.example (192.0.2.5): icmp_seq=1 ttl=63 time=0.812 ms\n64 bytes from intern.example (192.0.2.5): icmp_seq=2 ttl=63 time=0.764 ms\n\n--- intern.example ping statistics ---\n2 packets transmitted, 2 received, 0% packet loss, time 1001ms\nrtt min/avg/max/mdev = 0.764/0.788/0.812/0.024 ms",
+         "why": "Klappt auch, prüft aber Namensauflösung und Erreichbarkeit auf einmal. Schlägt es fehl, weißt du nicht, woran."
+        },
+        {
+         "cmd": "ip -br addr",
+         "out": "lo               UNKNOWN        127.0.0.1/8 ::1/128\neth0             UP             198.51.100.20/24",
+         "why": "Zeigt nur die eigenen Adressen, nichts über den Server."
+        }
+       ],
+       "after": "DNS funktioniert: intern.example → 192.0.2.5."
+      },
+      {
+       "task": "Läuft auf dem Server ein Dienst auf Port 443 (HTTPS)?",
+       "options": [
+        {
+         "cmd": "nc -zv 192.0.2.5 443",
+         "out": "nc: connect to 192.0.2.5 port 443 (tcp) failed: Connection refused",
+         "ok": true
+        },
+        {
+         "cmd": "traceroute 192.0.2.5",
+         "out": "traceroute to 192.0.2.5 (192.0.2.5), 30 hops max, 60 byte packets\n 1  198.51.100.1 (198.51.100.1)  0.402 ms  0.371 ms  0.355 ms\n 2  192.0.2.5 (192.0.2.5)  0.812 ms  0.790 ms  0.771 ms",
+         "why": "Zeigt den Weg zum Rechner, nicht, ob dort ein Dienst lauscht."
+        },
+        {
+         "cmd": "ping -c 1 192.0.2.5",
+         "out": "PING 192.0.2.5 (192.0.2.5) 56(84) bytes of data.\n64 bytes from 192.0.2.5: icmp_seq=1 ttl=63 time=0.798 ms\n\n--- 192.0.2.5 ping statistics ---\n1 packets transmitted, 1 received, 0% packet loss, time 0ms\nrtt min/avg/max/mdev = 0.798/0.798/0.798/0.000 ms",
+         "why": "Der Rechner antwortet – über Port 443 sagt Ping nichts."
+        }
+       ],
+       "after": "Connection refused: Der Rechner ist da, aber auf 443 lauscht nichts."
+      }
+     ],
+     "explain": "Schicht für Schicht: Name → Erreichbarkeit → Dienst. „Connection refused“ heißt, der Server hat die Verbindung aktiv abgelehnt: Er ist erreichbar, aber der Webserver läuft nicht (oder eine Firewall weist ab)."
+    },
+    {
+     "type": "packet",
+     "title": "Der IPv4-Kopf",
+     "lead": "Jede Zeile sind 32 Bit. Finde die Felder, die Router brauchen.",
+     "name": "IPv4-Header (20 Byte, ohne Optionen)",
+     "width": 32,
+     "unit": "Bit",
+     "fields": [
+      {
+       "id": "ver",
+       "label": "Version",
+       "span": 4,
+       "value": "4"
+      },
+      {
+       "id": "ihl",
+       "label": "IHL",
+       "span": 4,
+       "value": "5",
+       "note": "Kopflänge in 32-Bit-Worten: 5 × 4 Byte = 20 Byte."
+      },
+      {
+       "id": "tos",
+       "label": "DSCP/ECN",
+       "span": 8,
+       "value": "0"
+      },
+      {
+       "id": "len",
+       "label": "Gesamtlänge",
+       "span": 16,
+       "value": "60",
+       "note": "Kopf plus Daten in Byte."
+      },
+      {
+       "id": "ident",
+       "label": "Identifikation",
+       "span": 16,
+       "note": "Gleiche Nummer für alle Bruchstücke eines Pakets."
+      },
+      {
+       "id": "flags",
+       "label": "Flags",
+       "span": 3,
+       "value": "DF",
+       "note": "DF: Dieses Paket nicht fragmentieren."
+      },
+      {
+       "id": "frag",
+       "label": "Fragment-Offset",
+       "span": 13,
+       "value": "0",
+       "note": "Wo ein Bruchstück im ursprünglichen Paket lag."
+      },
+      {
+       "id": "ttl",
+       "label": "TTL",
+       "span": 8,
+       "value": "64",
+       "note": "Time to Live: Jeder Router zieht 1 ab."
+      },
+      {
+       "id": "proto",
+       "label": "Protokoll",
+       "span": 8,
+       "value": "6",
+       "note": "Was in den Nutzdaten steckt: 6 = TCP, 17 = UDP."
+      },
+      {
+       "id": "sum",
+       "label": "Prüfsumme",
+       "span": 16,
+       "note": "Prüfsumme nur über den Kopf; jeder Router rechnet sie neu, weil sich die TTL ändert."
+      },
+      {
+       "id": "src",
+       "label": "Quelladresse",
+       "span": 32,
+       "value": "192.0.2.10"
+      },
+      {
+       "id": "dst",
+       "label": "Zieladresse",
+       "span": 32,
+       "value": "198.51.100.7",
+       "note": "Danach entscheidet jeder Router, wohin er das Paket schickt."
+      }
+     ],
+     "asks": [
+      {
+       "q": "Welches Feld verhindert, dass ein Paket ewig im Kreis läuft?",
+       "answer": "ttl",
+       "why": "Erreicht die TTL 0, verwirft der Router das Paket."
+      },
+      {
+       "q": "Wo steht, wer das Paket geschickt hat?",
+       "answer": "src"
+      },
+      {
+       "q": "Woran erkennt der Empfänger, dass in den Nutzdaten TCP steckt?",
+       "answer": "proto",
+       "why": "Protokoll 6 steht für TCP, 17 für UDP."
+      }
+     ],
+     "explain": "Router lesen nur den Kopf: Zieladresse für den Weg, TTL gegen Schleifen. Die Nutzdaten bleiben unberührt."
+    },
+    {
+     "type": "sim",
+     "title": "Wenn Pakete verloren gehen",
+     "lead": "Eine 100-Mbit/s-Leitung mit 20 ms Laufzeit hin und zurück. Dreh am Paketverlust und beobachte TCP.",
+     "control": {
+      "label": "Paketverlust",
+      "unit": "%",
+      "values": [
+       "0",
+       "0,01",
+       "0,1",
+       "1",
+       "2",
+       "5"
+      ],
+      "start": 0
+     },
+     "metrics": [
+      {
+       "id": "tp",
+       "label": "Durchsatz",
+       "unit": "Mbit/s",
+       "max": 100
+      },
+      {
+       "id": "rt",
+       "label": "Wiederholungen",
+       "unit": "pro s"
+      }
+     ],
+     "states": [
+      {
+       "values": {
+        "tp": 95,
+        "rt": 0
+       },
+       "text": "Ohne Verlust füllt TCP die Leitung; abzüglich der Kopfdaten kommen rund 95 Mbit/s an."
+      },
+      {
+       "values": {
+        "tp": 71,
+        "rt": 0.6
+       },
+       "text": "Ein Verlust auf 10 000 Pakete kostet schon ein Viertel."
+      },
+      {
+       "values": {
+        "tp": 23,
+        "rt": 2
+       },
+       "text": "Jeder Verlust halbiert das Sendefenster; danach wächst es nur langsam wieder."
+      },
+      {
+       "values": {
+        "tp": 7,
+        "rt": 6
+       }
+      },
+      {
+       "values": {
+        "tp": 5,
+        "rt": 9
+       }
+      },
+      {
+       "values": {
+        "tp": 3,
+        "rt": 14
+       },
+       "text": "Wenige Wiederholungen pro Sekunde – und trotzdem kaum noch Durchsatz."
+      }
+     ],
+     "ask": {
+      "q": "Stell einen Verlust ein, bei dem weniger als ein Drittel der Leitung übrig bleibt.",
+      "pick": [
+       "0,1",
+       "1",
+       "2",
+       "5"
+      ],
+      "why": "Schon 0,1 % Verlust drückt TCP hier auf etwa 23 Mbit/s."
+     },
+     "note": "Werte nach der Mathis-Formel (Durchsatz ≈ MSS / RTT × 1,22 / √Verlust) mit MSS 1460 Byte und RTT 20 ms, gerundet.",
+     "explain": "TCP deutet Verlust als Stau und bremst. Der Durchsatz fällt mit der Wurzel der Verlustrate – deshalb wirkt schon wenig Verlust so stark."
+    },
+    {
+     "type": "quiz",
+     "atoms": [
+      "demo-ttl"
      ]
     }
    ]

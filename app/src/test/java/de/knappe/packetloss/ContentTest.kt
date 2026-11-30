@@ -21,9 +21,9 @@ class VersionTest {
         assertFalse(isOlder("0.4.0", "0.3.0"))
     }
 
-    @Test fun versionNameIst070() {
+    @Test fun versionNameIst080() {
         // minApp wird gegen versionName geprüft; die Reihe ist dieselbe wie bei iOS und Web
-        assertEquals("0.7.0", BuildConfig.VERSION_NAME)
+        assertEquals("0.8.0", BuildConfig.VERSION_NAME)
     }
 }
 
@@ -41,7 +41,11 @@ class SampleTest {
         val steps = C.sections["demo"]!!.lessons[2].steps!!
         assertEquals(listOf("fill", "bugline", "stepper", "gitgraph", "sequence", "estimate", "quiz"), steps.map { it.type })
         assertTrue(steps.dropLast(1).all { de.knappe.packetloss.kernel.Check07.ok(it) })
-        assertEquals(mapOf("sample" to "braucht App 0.7.0"), readCandidates(fsReader(root), listOf("sample"), "0.6.0").unreadable.associate { it.id to it.reason })
+        // je 0.8-Typ ein Schritt, alle gültig
+        val steps08 = C.sections["demo"]!!.lessons[3].steps!!
+        assertEquals(listOf("buckets", "terminal", "packet", "sim", "quiz"), steps08.map { it.type })
+        assertTrue(steps08.dropLast(1).all { de.knappe.packetloss.kernel.Check08.ok(it) })
+        assertEquals(mapOf("sample" to "braucht App 0.8.0"), readCandidates(fsReader(root), listOf("sample"), "0.7.0").unreadable.associate { it.id to it.reason })
     }
 }
 
