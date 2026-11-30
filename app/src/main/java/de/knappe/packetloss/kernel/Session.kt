@@ -277,9 +277,8 @@ class SessionModel(
         val st = current ?: return
         val q = question(st)
         if (q != null) {
-            // Einstufungsfrage in fester Reihenfolge, sonst gemischt
-            val idx = q.choices.indices.toList()
-            perm = if (st.isCheck) idx else shuffled(idx)
+            // Immer gemischt, auch Einstufungsfragen: sonst verrät die Position die Antwort
+            perm = shuffled(q.choices.indices.toList())
         }
         when (st) {
             is Step.CardSearch -> {

@@ -92,7 +92,7 @@ class SessionTest {
         E.startSection(SessionKind.LESSON, "a")
         val S = E.session!!
         assertEquals(listOf("check", "cardSearch", "q"), S.steps.map { it.name() })
-        assertEquals(listOf(0, 1), S.perm) // feste Reihenfolge
+        assertEquals(listOf(0, 1), S.perm.sorted()) // gemischt wie jede Frage
         answer(S, true)
         assertEquals(true, S.ok)
         S.skipExplore()

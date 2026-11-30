@@ -12,7 +12,7 @@ import kotlin.math.sqrt
 val knownDevices = setOf(
     "internet", "router", "switch", "patchpanel", "ap", "modem", "firewall", "pc", "laptop", "printer",
     "server", "nas", "phone", "konnektor", "terminal", "rj45", "fiber", "usv", "rack", "cable",
-    "ct", "mrt", "xray", "card", "workstation",
+    "ct", "mrt", "xray", "card", "workstation", "node",
 )
 
 fun deviceOps(kind: String, ink: Color, acc: Color, p: Pal): List<Op> {
@@ -169,6 +169,10 @@ fun deviceOps(kind: String, ink: Color, acc: Color, p: Pal): List<Op> {
             rr(16f, 18f, 38f, 24f, 1f, a(acc, 0.5f)); rr(66f, 18f, 38f, 24f, 1f, a(acc, 0.5f))
         }
         "cable" -> strokeD("M10 56 C50 70 70 10 110 24", acc)
+        "node" -> {
+            // Neutraler Knoten für Graphen und Aufrufbäume
+            dot(60f, 40f, 24f, a(acc, 0.12f)); ellipse(36f, 16f, 48f, 48f, acc); dot(60f, 40f, 5f, ink)
+        }
         else -> text("?", 60f, 40f, 34f)
     }
     return els
