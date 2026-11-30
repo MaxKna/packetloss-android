@@ -157,7 +157,7 @@ class TestEngine(content: Content, start: Instant = local(2026, 11, 2, 9, 0)) {
 /** Wurzel des Repos (vom Gradle-Test gesetzt) */
 val repoRoot: File = File(System.getProperty("packetloss.root") ?: "..")
 
-/** Löst einen der 0.5- oder 0.7-Schritte über die Session-Aktionen (für Durchspiel-Tests) */
+/** Löst einen der 0.5-, 0.7- oder 0.8-Schritte über die Session-Aktionen (für Durchspiel-Tests) */
 fun solve05(S: de.knappe.packetloss.kernel.SessionModel) {
     when (val st = S.current) {
         is de.knappe.packetloss.kernel.Step.Sort -> {
@@ -213,8 +213,32 @@ fun solve07(S: de.knappe.packetloss.kernel.SessionModel) {
             S.seqCheck()
         }
         is de.knappe.packetloss.kernel.Step.Estimate -> { S.estSet(st.p.answerNum!!); S.estCheck() }
+        else -> solve08(S)
+    }
+}
+
+/** Löst einen der 0.8-Schritte über die Session-Aktionen, ohne „Lösung zeigen“ */
+fun solve08(S: de.knappe.packetloss.kernel.SessionModel) {
+    when (val st = S.current) {
+        is de.knappe.packetloss.kernel.Step.Buckets -> {
+            for (it in st.p.items!!) { S.bkTapItem(it.id!!); S.bkTapBucket(it.bucket!!) }
+            S.bkCheck()
+        }
+        is de.knappe.packetloss.kernel.Step.Terminal -> for (t in st.p.turns!!) S.termRun(t.options.first { it.ok }.cmd)
+        is de.knappe.packetloss.kernel.Step.Packet -> for (a in st.p.asks!!) S.pktTap(a.answer)
+        is de.knappe.packetloss.kernel.Step.Sim -> {
+            val a = st.p.ask!!
+            if (a.pick != null) S.simSet(st.p.control!!.values.indexOf(a.pick!!.first())) else S.simSelect(a.answer!!)
+            S.simCheck()
+        }
         else -> Unit
     }
+}
+
+/** Die vier 0.8-Schritte aus dem Beispielpaket (Lektion 4, ohne Abfrage) */
+fun steps08(): MutableList<Any?> {
+    val pack = fromJson(kotlinx.serialization.json.Json.parseToJsonElement(File(repoRoot, "app/src/main/assets/content/sample/demo.json").readText()))
+    return pack.obj()["lessons"].list().map { it.obj() }.first { it["index"] == 3 }["steps"].list().filter { it.obj()["type"] != "quiz" }.toMutableList()
 }
 
 /** JSON → veränderbare Maps/Listen (wie [obj]/[arr]) */

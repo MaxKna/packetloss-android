@@ -30,6 +30,7 @@ private fun Step.name() = when (this) {
     is Step.Sort -> "sort"; is Step.Match -> "match"; is Step.Subnet -> "subnet"; is Step.Trace -> "trace"
     is Step.Fill -> "fill"; is Step.Bugline -> "bugline"; is Step.Stepper -> "stepper"; is Step.Git -> "gitgraph"
     is Step.Sequence -> "sequence"; is Step.Estimate -> "estimate"
+    is Step.Buckets -> "buckets"; is Step.Terminal -> "terminal"; is Step.Packet -> "packet"; is Step.Sim -> "sim"
 }
 
 class SessionTest {

@@ -118,6 +118,10 @@ private fun ColumnScope.SessionContent(S: SessionModel, color: Color) {
         is Step.Git -> GitView(S, st.p, color)
         is Step.Sequence -> SequenceView(S, st.p, color)
         is Step.Estimate -> EstimateView(S, st.p, color)
+        is Step.Buckets -> BucketsView(S, st.p, color)
+        is Step.Terminal -> TerminalView(S, st.p, color)
+        is Step.Packet -> PacketView(S, st.p, color)
+        is Step.Sim -> SimView(S, st.p, color)
         Step.Offer -> Offer(S)
         else -> QuestionBody(S, st, color)
     }
@@ -222,6 +226,22 @@ private fun FootView(S: SessionModel) {
         is Step.Estimate -> FootC {
             if (S.estDone) Btn("Weiter", { S.next() })
             else RevealRow(S) { Btn("Prüfen", { S.estCheck() }, Modifier.weight(1f)) }
+        }
+        is Step.Buckets -> FootC {
+            if (S.bkDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn(if (S.bkComplete) "Prüfen" else "Erst alles einsortieren", { S.bkCheck() }, Modifier.weight(1f), enabled = S.bkComplete) }
+        }
+        is Step.Terminal -> FootC {
+            if (S.termDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn("Erst den passenden Befehl ausführen", { }, Modifier.weight(1f), enabled = false) }
+        }
+        is Step.Packet -> FootC {
+            if (S.pktDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn("Erst das Feld antippen", { }, Modifier.weight(1f), enabled = false) }
+        }
+        is Step.Sim -> FootC {
+            if (S.simDone) Btn("Weiter", { S.next() })
+            else RevealRow(S) { Btn(if (S.simCanCheck) "Prüfen" else "Erst eine Antwort wählen", { S.simCheck() }, Modifier.weight(1f), enabled = S.simCanCheck) }
         }
         is Step.Topology, is Step.CardSearch, is Step.Doubling, is Step.Name -> {
             if (st is Step.Topology && st.p.ask != null && S.topologyExplored(st.p) && !S.askStarted) {

@@ -2,8 +2,8 @@
  "format": 2,
  "id": "sample",
  "sample": true,
- "version": 2,
- "minApp": "0.7.0",
+ "version": 3,
+ "minApp": "0.8.0",
  "paths": [
   {
    "id": "demo",
@@ -25,10 +25,11 @@
    "level": "Basic",
    "prereq": [],
    "art": "tree",
-   "desc": "Drei kurze Lektionen, die das Inhaltsformat zeigen.",
+   "desc": "Vier kurze Lektionen, die das Inhaltsformat zeigen.",
    "learn": [
     "Wie eine Lektion abläuft",
-    "Interaktive Schritte mit Code, Git-Graph, Ablaufdiagramm und Schätzen"
+    "Interaktive Schritte mit Code, Git-Graph, Ablaufdiagramm und Schätzen",
+    "Netzwerk zum Anfassen: Kategorien, Terminal, Paketkopf und Simulation"
    ],
    "lessons": [
     {
@@ -45,6 +46,11 @@
      "t": "Code, Git und Abläufe",
      "k": "entdecken",
      "min": 8
+    },
+    {
+     "t": "Netz zum Anfassen",
+     "k": "entdecken",
+     "min": 8
     }
    ]
   }
@@ -53,7 +59,7 @@
   {
    "section": "demo",
    "file": "demo.json",
-   "version": 2
+   "version": 3
   }
  ]
 }

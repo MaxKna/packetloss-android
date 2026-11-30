@@ -4,6 +4,24 @@ Alle nennenswerten Änderungen an der Android-App. Format nach [Keep a Changelog
 
 Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den Inhalten für alle gilt: Android 0.4.0 stellt dasselbe dar wie iOS und Web 0.4.0. Reine Android-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.0] – 2026-11-30
+
+### Hinzugefügt
+- Vier neue interaktive Lektionsschritte (Erkunden, nicht bewertet, fallen ab Fortgeschritten beim Überspringen weg):
+  - `buckets` (Kategorien): Kacheln antippen und in die passende Kategorie legen; „Prüfen“ lässt richtige mit ✓ fest liegen, falsche gehen mit ✗ und ihrem `why` in den Vorrat zurück. Drei oder vier Kategorien stehen auf schmalen Bildschirmen untereinander.
+  - `terminal` (Terminal): dunkles Mini-Terminal (auch im hellen Modus) mit Verlauf; je Aufgabe einen Befehl wählen. Ein falscher Befehl zeigt seine Ausgabe mit ✗ und Begründung und wird gesperrt.
+  - `packet` (Paket zerlegen): Kopf eines Pakets als Raster mit Bit-Lineal; Fragen durch Antippen des Felds beantworten. Schmale Felder zeigen ein Kürzel, Bildschirmleser den vollen Namen; mit `hide` erscheinen Beschriftungen erst nach der richtigen Antwort.
+  - `sim` (Simulation): Regler mit Rasten und −/+, Messgrößen mit Balken (deutsche Zahlen); Frage per Auswahl oder „Regler auf die richtige Stelle stellen“. Balken animieren kurz, ohne Animation bei „Animationen entfernen“.
+- „Lösung zeigen“ nach 2 Fehlversuchen auch bei den vier neuen Typen (bei `terminal` und `packet` je Aufgabe bzw. Frage).
+- Ungültige Schritte dieser Typen werden übersprungen wie unbekannte Typen.
+- `lang` kennt zusätzlich `ps` (PowerShell) und `cmd` (Windows-Eingabeaufforderung).
+- Rundgang: „Kategorien“, „Terminal“, „Paket zerlegen“ und „Simulation“ nach den 0.7-Typen, vor der Abfrage.
+- Beispielpaket: vierte Lektion „Netz zum Anfassen“ mit je einem Schritt pro neuem Typ und dem Atom `demo-ttl` (`minApp` 0.8.0).
+- Tests: Einsortieren und Prüfen, Terminal-Turns, Paket-Raster und Fragen, Regler und beide Frageformen, Gültigkeit, „Lösung zeigen“, Bedienung unter Robolectric (hell und dunkel).
+
+### Geändert
+- versionName 0.8.0, versionCode 5. Inhalte mit den neuen Schritten verlangen `minApp: "0.8.0"`.
+
 ## [0.7.0] – 2026-11-30
 
 ### Hinzugefügt

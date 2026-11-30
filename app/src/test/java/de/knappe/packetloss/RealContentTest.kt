@@ -67,7 +67,7 @@ class RealContentTest {
                         } else finishCards(S)
                         is Step.Doubling -> { S.doubleN(); S.jumpMillion() }
                         is Step.Sort, is Step.Match, is Step.Subnet, is Step.Trace, is Step.Fill, is Step.Bugline, is Step.Stepper,
-                        is Step.Git, is Step.Sequence, is Step.Estimate -> solve05(S)
+                        is Step.Git, is Step.Sequence, is Step.Estimate, is Step.Buckets, is Step.Terminal, is Step.Packet, is Step.Sim -> solve05(S)
                         is Step.Topology -> {
                             st.p.nodes!!.forEach { S.tapNode(it.id, st.p) }
                             st.p.ask?.let { S.startAsk(st.p); S.tapNode(it.answer!!, st.p) }

@@ -18,7 +18,7 @@ import kotlin.math.pow
 
 /** Code in Zeilen (Tabs als vier Leerzeichen, ein abschließender Zeilenumbruch zählt nicht als Zeile) */
 object CodeText {
-    val LANGS = setOf("pseudo", "py", "js", "java", "ts", "go", "cs", "sql", "bash", "text", "yaml", "http", "hl7")
+    val LANGS = setOf("pseudo", "py", "js", "java", "ts", "go", "cs", "sql", "bash", "text", "yaml", "http", "hl7", "ps", "cmd")
 
     fun lines(code: String): List<String> = code.replace("\r\n", "\n").replace("\t", "    ").removeSuffix("\n").split('\n')
 }
