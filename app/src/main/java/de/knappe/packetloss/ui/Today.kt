@@ -1,8 +1,14 @@
 package de.knappe.packetloss.ui
 
-// Tab „Heute“: nur, was heute zu tun ist, als verzweigter Git-Graph (TodayView.swift / Today.tsx)
+// Tab „Heute“: Titel, Überblick, „Als Nächstes“ und der Tag als verzweigter Git-Graph (TodayView.swift / Today.tsx)
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.platform.LocalDensity
+import de.knappe.packetloss.kernel.Engine
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -44,20 +50,82 @@ import de.knappe.packetloss.kernel.pathTint
 fun TodayView() {
     val E = useE()
     val p = pal
+    val B = E.todayPlan()
+    val open = B.flatMap { b -> b.tasks.filter { !it.done && !it.locked }.map { b to it } }
     TabPage("today") {
-        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Label2("heute · git log --graph")
-            GitGraph()
+        Header(B, open.map { it.second })
+        open.firstOrNull()?.let { (b, t) -> NextUp(b, t) }
+        if (B.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Label2("Dein Tag")
+                GitGraph(B)
+                Text(if (E.device.demo) "Neu heute: ${E.newToday} · Demo-Modus" else "Neu heute: ${E.newToday} von ${E.device.budget}",
+                    style = ui(TS.FOOTNOTE, color = p.muted))
+            }
         }
         Running()
-        Text(if (E.device.demo) "Neu heute ${E.newToday} · demo" else "Neu heute ${E.newToday}/${E.device.budget}", style = mono(11.5f, color = p.muted))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(buildAnnotatedString {
-                withStyle(SpanStyle(color = p.faint)) { append("demo · simulierter ") }
-                withStyle(SpanStyle(color = p.muted, fontWeight = FontWeight.Medium)) { append("tag ${E.day + 1}") }
-            }, style = mono(11.5f), modifier = Modifier.weight(1f))
-            MonoLink("tag vorspulen →", { E.advanceDay() })
+        if (E.device.demo) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Demo · simulierter Tag ${E.day + 1}", style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+                MonoLink("Tag vorspulen →", { E.advanceDay() })
+            }
         }
+    }
+}
+
+/** Titel und eine Zeile Überblick */
+@Composable
+private fun Header(B: List<TodayBranch>, open: List<TodayTask>) {
+    val E = useE()
+    val reviews = open.count { it.review }
+    val lessons = open.size - reviews
+    val parts = buildList {
+        if (reviews > 0) add(if (reviews == 1) "1 Wiederholung" else "$reviews Wiederholungen")
+        if (lessons > 0) add(if (lessons == 1) "1 Lektion" else "$lessons Lektionen")
+    }
+    val line = when {
+        B.isNotEmpty() && open.isEmpty() -> "Alles erledigt. Bis morgen!"
+        parts.isNotEmpty() -> parts.joinToString(" und ") + " offen"
+        else -> E.nextDueIn?.let { "Nichts fällig. Nächste Wiederholung in ${Fmt.days(it)}." } ?: "Starte einen Abschnitt im Tab Kurse."
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        H1("Heute")
+        Text(line, style = ui(TS.BODY, color = pal.ink2))
+    }
+}
+
+/** Startet eine offene Aufgabe des Tages: Lektion oder die Wiederholungen ihres Lernpfads */
+private fun Engine.startToday(t: TodayTask, b: TodayBranch) {
+    if (!t.review) tryStartLesson(t.sec ?: "bigo", t.i) else startSession(SessionKind.REVIEW, pathId = b.path.id)
+}
+
+/** Die eine Hauptaktion der Startseite: die nächste offene Aufgabe */
+@Composable
+private fun NextUp(b: TodayBranch, t: TodayTask) {
+    val E = useE()
+    val p = pal
+    val c = p.tint(pathTint(b.path.color))
+    val reviews = b.tasks.count { it.review && !it.done }
+    val (title, meta, action) = if (t.review) {
+        Triple(if (reviews == 1) "1 Wiederholung" else "$reviews Wiederholungen", "${b.path.name} · etwa ${maxOf(1, (reviews * 20 + 30) / 60)} min", "Wiederholen")
+    } else {
+        val s = E.C.section(t.sec ?: "")
+        val i = t.i ?: 0
+        val L = s.lessons.getOrNull(i)
+        Triple(L?.t ?: s.name, "${s.name} · Lektion ${i + 1} · ${L?.min ?: 0} min", "Lektion starten")
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Column(
+        Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, c.copy(alpha = 0.35f), shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("Als Nächstes", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, c))
+            Text(title, style = ui(TS.TITLE, FontWeight.SemiBold, p.ink, lh = 1.25f))
+            Text(meta, style = ui(TS.CALLOUT, color = p.muted))
+            t.note?.let { Text(it.sentenceCased(), style = ui(TS.FOOTNOTE, color = p.muted)) }
+        }
+        Btn(action, { E.startToday(t, b) }, s = BtnStyle.Tinted(c))
     }
 }
 
@@ -69,14 +137,14 @@ private fun Running() {
     val p = pal
     val act = E.activeSections
     if (act.isEmpty()) return
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Label2("laufend")
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Label2("Laufende Abschnitte")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (sid in act) {
                 val P = E.homePathFor(sid)
                 Chip({ E.setCoursesPath(listOf(Route.Path(P.id), Route.Sec(sid))); E.setTab(Tab.COURSES) }) {
-                    Dot(p.tint(pathTint(P.color)))
-                    Text("${E.C.section(sid).name} →", style = mono(12.5f, color = p.ink))
+                    Dot(p.tint(pathTint(P.color)), 8)
+                    Text(E.C.section(sid).name, style = ui(TS.CALLOUT, FontWeight.Medium, p.ink))
                 }
             }
         }
@@ -88,19 +156,35 @@ private sealed interface GRow {
     data object End : GRow
     data class Task(val bi: Int, val task: TodayTask) : GRow
     data class Merge(val bi: Int) : GRow
+    /** Weitere offene Wiederholungen eines Branches, zusammengefasst */
+    data class More(val bi: Int, val n: Int) : GRow
 }
 
-private const val H = 52f
-private const val LW = 18f
+/** So viele offene Wiederholungen je Branch zeigt der Graph einzeln */
+private const val MAX_REVIEWS = 3
+private const val LW = 20f
 private const val X0 = 10f
 
 @Composable
-private fun GitGraph() {
-    val E = useE()
+private fun GitGraph(B: List<TodayBranch>) {
     val p = pal
-    val B = E.todayPlan()
+    // Zeilenhöhe wächst mit der Schriftgröße
+    val H = 62f * LocalDensity.current.fontScale
     val rows = mutableListOf<GRow>(GRow.Start)
-    B.forEachIndexed { bi, b -> b.tasks.forEach { rows += GRow.Task(bi, it) }; rows += GRow.Merge(bi) }
+    B.forEachIndexed { bi, b ->
+        // Erledigtes und Lektionen einzeln, offene Wiederholungen nur die ersten paar
+        val hidden = maxOf(0, b.tasks.count { it.review && !it.done } - MAX_REVIEWS)
+        var shown = 0
+        for (t in b.tasks) {
+            if (t.review && !t.done) {
+                shown++
+                if (shown > MAX_REVIEWS) continue
+                rows += GRow.Task(bi, t)
+                if (shown == MAX_REVIEWS && hidden > 0) rows += GRow.More(bi, hidden)
+            } else rows += GRow.Task(bi, t)
+        }
+        rows += GRow.Merge(bi)
+    }
     rows += GRow.End
     val openTotal = B.sumOf { it.open }
     val allDone = B.isNotEmpty() && openTotal == 0
@@ -110,15 +194,15 @@ private fun GitGraph() {
 
     Row {
         Canvas(Modifier.width(gw.dp).height((rows.size * H).dp)) {
-            drawGraph(rows, B, allDone, firstOpen, p, ::pc)
+            drawGraph(rows, B, allDone, firstOpen, p, H, ::pc)
         }
         Column(Modifier.weight(1f)) {
-            rows.forEachIndexed { ri, r -> RowView(r, ri, B, openTotal, allDone, firstOpen, ::pc) }
+            rows.forEachIndexed { ri, r -> RowView(r, ri, B, openTotal, allDone, firstOpen, H, ::pc) }
         }
     }
 }
 
-private fun DrawScope.drawGraph(rows: List<GRow>, B: List<TodayBranch>, allDone: Boolean, firstOpen: Int, p: Pal, pc: (TodayBranch) -> Color) {
+private fun DrawScope.drawGraph(rows: List<GRow>, B: List<TodayBranch>, allDone: Boolean, firstOpen: Int, p: Pal, H: Float, pc: (TodayBranch) -> Color) {
     val u = density
     fun x(l: Int) = (X0 + l * LW) * u
     fun y(r: Int) = (r * H + H / 2) * u
@@ -149,6 +233,10 @@ private fun DrawScope.drawGraph(rows: List<GRow>, B: List<TodayBranch>, allDone:
             is GRow.Merge -> if (B[r.bi].done) {
                 dot(x(0), cy, p.ink, false, 6f); drawCircle(p.ink, 2.5f * u, Offset(x(0), cy))
             } else dot(x(0), cy, p.faint, false, 6f, true)
+            is GRow.More -> {
+                val c = pc(B[r.bi])
+                for (k in -1..1) drawCircle(c, 1.5f * u, Offset(x(r.bi + 1), cy + k * 6 * u))
+            }
             is GRow.Task -> {
                 val c = pc(B[r.bi])
                 val cx = x(r.bi + 1)
@@ -160,57 +248,67 @@ private fun DrawScope.drawGraph(rows: List<GRow>, B: List<TodayBranch>, allDone:
 }
 
 @Composable
-private fun RowView(r: GRow, ri: Int, B: List<TodayBranch>, openTotal: Int, allDone: Boolean, firstOpen: Int, pc: (TodayBranch) -> Color) {
+private fun RowView(r: GRow, ri: Int, B: List<TodayBranch>, openTotal: Int, allDone: Boolean, firstOpen: Int, H: Float, pc: (TodayBranch) -> Color) {
     val E = useE()
     val p = pal
     fun ref(s: String, c: Color): AnnotatedString = buildAnnotatedString {
-        withStyle(SpanStyle(color = c, background = c.copy(alpha = 0.1f), fontFamily = Mono, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)) { append(" $s ") }
+        withStyle(SpanStyle(color = c, background = c.copy(alpha = 0.1f), fontFamily = Mono, fontSize = TS.FOOTNOTE.mono.sp, fontWeight = FontWeight.SemiBold)) { append(" $s ") }
     }
     @Composable
-    fun line(title: AnnotatedString, meta: String, status: AnnotatedString? = null, dim: Boolean = false, faint: Boolean = false, titleMono: Boolean = false, onClick: (() -> Unit)? = null) {
+    fun line(title: AnnotatedString, meta: String, status: (@Composable () -> Unit)? = null, dim: Boolean = false, titleMono: Boolean = false, onClick: (() -> Unit)? = null) {
         Row(
-            Modifier.fillMaxWidth().height(H.dp).let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }.padding(start = 2.dp),
+            Modifier.fillMaxWidth().height(H.dp).let { if (onClick != null) it.clickable(role = Role.Button, onClick = onClick) else it }.padding(start = 4.dp),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                Text(title, style = if (titleMono) mono(13f, FontWeight.Medium) else sans(14.5f, FontWeight.Medium),
-                    color = if (faint) p.faint else if (dim) p.muted else p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(meta, style = mono(11.5f, color = p.muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(title, style = if (titleMono) code(TS.CALLOUT, FontWeight.Medium) else ui(TS.BODY, FontWeight.Medium, lh = 1.25f),
+                    color = if (dim) p.muted else p.ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = ui(TS.FOOTNOTE, color = p.muted, lh = 1.25f), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (status != null) Text(status, style = mono(12f))
+            status?.invoke()
         }
     }
-    val check = AnnotatedString("✓", SpanStyle(color = p.ok))
+    val check: @Composable () -> Unit = { Text("✓", style = ui(TS.CALLOUT, FontWeight.SemiBold, p.ok)) }
+    fun chevron(c: Color): @Composable () -> Unit = { LineIcon(Icons.chevron, c, Modifier.size(20.dp), 2f) }
     fun describe(t: TodayTask): Pair<String, String> {
         val C = E.C
         if (t.review && t.atom != null) {
             val atom = C.atom(t.atom)
-            return atom.title to "wiederholung · ${C.section(atom.topic).name.lowercase()} · ~20 s"
+            return atom.title to "Wiederholung · ${C.section(atom.topic).name}"
         }
         val s = C.section(t.sec ?: "")
-        val L = s.lessons.getOrNull(t.i ?: 0)
-        return "${Fmt.pad((t.i ?: 0) + 1)} · ${L?.t ?: "In Arbeit"}" to
-            (if (t.locked || t.note != null) "lektion · ${t.note ?: ""}" else "lektion · ${s.name.lowercase()} · ${L?.min ?: 0} min")
+        val i = t.i ?: 0
+        val L = s.lessons.getOrNull(i)
+        val note = t.note?.sentenceCased()
+        return (L?.t ?: "In Arbeit") to
+            (if (t.locked) "Lektion ${i + 1} · ${note ?: ""}" else "Lektion ${i + 1} · ${s.name} · " + (note ?: "${L?.min ?: 0} min"))
     }
     when (r) {
         GRow.Start -> line(
             buildAnnotatedString { append(ref("main", p.ink)); append(" Tag ${E.day + 1}") },
-            if (B.isEmpty()) "nichts zu tun" else "${B.size} branch${if (B.size > 1) "es" else ""} · $openTotal offen",
+            if (B.isEmpty()) "Nichts zu tun" else "${B.size} ${if (B.size > 1) "Branches" else "Branch"} · $openTotal offen",
         )
         GRow.End -> when {
             allDone -> line(AnnotatedString("Tag ${E.day + 1} abgeschlossen"),
-                "alles gemerged" + (if (E.state.lastStreakDay == E.day) " · streak ${E.state.streak} d" else ""), check)
+                "Alles gemerged" + (if (E.state.lastStreakDay == E.day) " · Streak ${E.state.streak} Tage" else ""), check)
             B.isEmpty() -> {
                 val n = E.nextDueIn
-                line(AnnotatedString("Nichts fällig"), if (n != null) "nächste wiederholung in ${Fmt.days(n)}" else "starte einen abschnitt im tab kurse")
+                line(AnnotatedString("Nichts fällig"), if (n != null) "Nächste Wiederholung in ${Fmt.days(n)}" else "Starte einen Abschnitt im Tab Kurse")
             }
-            else -> line(AnnotatedString("HEAD"), "noch $openTotal commit${if (openTotal > 1) "s" else ""} bis zum merge", titleMono = true)
+            else -> line(AnnotatedString("HEAD"), "Noch $openTotal ${if (openTotal > 1) "Commits" else "Commit"} bis zum Merge", titleMono = true)
         }
         is GRow.Merge -> {
             val b = B[r.bi]
             line(buildAnnotatedString { append("merge "); append(ref(b.path.short.lowercase(), pc(b))); append(" → main") },
-                if (b.done) "zusammengeführt" else "wartet auf ${b.open} commit${if (b.open > 1) "s" else ""}",
+                if (b.done) "Zusammengeführt" else "Wartet auf ${b.open} ${if (b.open > 1) "Commits" else "Commit"}",
                 if (b.done) check else null, dim = b.done, titleMono = true)
+        }
+        is GRow.More -> {
+            val b = B[r.bi]
+            line(AnnotatedString(if (r.n == 1) "1 weitere Wiederholung" else "${r.n} weitere Wiederholungen"),
+                "Kommen alle mit „Wiederholen“ dran", chevron(p.muted), dim = true) {
+                E.startSession(SessionKind.REVIEW, pathId = b.path.id)
+            }
         }
         is GRow.Task -> {
             val b = B[r.bi]
@@ -219,15 +317,11 @@ private fun RowView(r: GRow, ri: Int, B: List<TodayBranch>, openTotal: Int, allD
             val (title, meta) = describe(t)
             if (t.done || t.locked) {
                 line(AnnotatedString(title), meta,
-                    if (t.done) (if (t.ok == false) AnnotatedString("✗", SpanStyle(color = p.bad)) else check) else null,
-                    dim = t.done, faint = t.locked)
+                    if (t.done) (if (t.ok == false) ({ Text("✗", style = ui(TS.CALLOUT, FontWeight.SemiBold, p.bad)) }) else check) else null,
+                    dim = true)
             } else {
-                line(AnnotatedString(title), meta, AnnotatedString(if (ri == firstOpen) "weiter →" else "→", SpanStyle(color = c))) {
-                    if (!t.review) E.tryStartLesson(t.sec ?: "bigo", t.i)
-                    else E.startSession(SessionKind.REVIEW, pathId = b.path.id)
-                }
+                line(AnnotatedString(title), meta, chevron(if (ri == firstOpen) c else p.muted)) { E.startToday(t, b) }
             }
         }
     }
 }
-

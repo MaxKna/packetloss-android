@@ -77,7 +77,7 @@ private fun Splash(title: String?, text: String?) {
         horizontalAlignment = Alignment.CenterHorizontally) {
         Wordmark(22f)
         title?.let { H2(it) }
-        text?.let { Text(it, style = sans(13f, color = pal.muted), textAlign = TextAlign.Center) }
+        text?.let { Text(it, style = ui(TS.CALLOUT, color = pal.muted), textAlign = TextAlign.Center) }
     }
 }
 
@@ -141,16 +141,16 @@ private fun BudgetDialog(h: BudgetHint) {
     AlertDialog(
         onDismissRequest = { E.dismissPrompt() },
         containerColor = p.surface,
-        title = { Text("Für heute hast du genug Neues", style = sans(18f, FontWeight.SemiBold, p.ink)) },
+        title = { Text("Für heute hast du genug Neues", style = ui(TS.TITLE, FontWeight.SemiBold, p.ink)) },
         text = {
             Text("Du hast heute schon ${h.newToday} neue Konzepte gelernt. Morgen sitzt Neues besser." +
-                (if (h.due > 0) " Erst ${h.due} Wiederholungen?" else ""), style = sans(14f, color = p.ink2))
+                (if (h.due > 0) " Erst ${h.due} Wiederholungen?" else ""), style = ui(TS.BODY, color = p.ink2))
         },
         confirmButton = {
             Column(horizontalAlignment = Alignment.End) {
-                TextButton({ E.confirmPrompt() }) { Text("Trotzdem weiter", style = sans(15f, FontWeight.SemiBold, p.accent)) }
-                if (h.due > 0) TextButton({ E.reviewFromPrompt() }) { Text("Wiederholen", style = sans(15f, FontWeight.SemiBold, p.ink)) }
-                TextButton({ E.dismissPrompt() }) { Text("Später", style = sans(15f, color = p.muted)) }
+                TextButton({ E.confirmPrompt() }) { Text("Trotzdem weiter", style = ui(TS.BODY, FontWeight.SemiBold, p.accent)) }
+                if (h.due > 0) TextButton({ E.reviewFromPrompt() }) { Text("Wiederholen", style = ui(TS.BODY, FontWeight.SemiBold, p.ink)) }
+                TextButton({ E.dismissPrompt() }) { Text("Später", style = ui(TS.BODY, color = p.muted)) }
             }
         },
     )

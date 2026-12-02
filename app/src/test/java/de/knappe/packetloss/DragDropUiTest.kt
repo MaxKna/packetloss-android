@@ -73,19 +73,19 @@ class DragDropUiTest {
         rule.runOnIdle { E.startSection(SessionKind.LESSON, "demo", 3) }
         rule.waitForIdle()
         val S = E.session!!
-        rule.onNodeWithText("entdecken · kategorien").assertExists()
+        rule.onNodeWithText("Entdecken · Kategorien").assertExists()
         // ohne Halten: kein Ziehen, nichts ändert sich
         drag(kachel("Router"), kategorie("Schicht 2"), hold = false)
         assertTrue(S.bkPlace.isEmpty())
         // daneben losgelassen: zurück, nichts ändert sich
-        drag(kachel("Router"), rule.onNodeWithText("entdecken · kategorien"))
+        drag(kachel("Router"), rule.onNodeWithText("Entdecken · Kategorien"))
         assertTrue(S.bkPlace.isEmpty())
         // in einen Eimer, zwischen Eimern und zurück in den Vorrat
         drag(kachel("Router"), kategorie("Schicht 4"))
         assertEquals("l4", S.bkPlace["router"])
         drag(kachel("Router"), kategorie("Schicht 2"))
         assertEquals("l2", S.bkPlace["router"])
-        drag(kachel("Router"), rule.onNodeWithText("vorrat"))
+        drag(kachel("Router"), rule.onNodeWithText("Vorrat"))
         assertFalse("router" in S.bkPlace)
         // Router falsch, Rest richtig
         val target = mapOf("MAC-Adresse" to "Schicht 2", "Switch" to "Schicht 2", "IP-Adresse" to "Schicht 3", "Router" to "Schicht 2",
@@ -112,7 +112,7 @@ class DragDropUiTest {
         rule.runOnIdle { E.startSection(SessionKind.LESSON, "a", 0) }
         rule.waitForIdle()
         val S: SessionModel = E.session!!
-        rule.onNodeWithText("entdecken · reihenfolge").assertExists()
+        rule.onNodeWithText("Entdecken · Reihenfolge").assertExists()
         val text = mapOf("s1" to "SYN", "s2" to "SYN-ACK", "s3" to "ACK")
         val right = listOf("s1", "s2", "s3")
         for (k in right.indices) {

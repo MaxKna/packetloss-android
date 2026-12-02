@@ -51,7 +51,7 @@ import de.knappe.packetloss.kernel.SimFmt
 import kotlin.math.roundToInt
 
 /** Titel der Erklärung: selbst gelöst oder Lösung eingesetzt */
-private fun SessionModel.explainTitle08() = if (revealed) "lösung" else "✓ richtig"
+private fun SessionModel.explainTitle08() = if (revealed) "Lösung gezeigt" else "✓ Richtig"
 
 // Terminal: immer dunkel, auch im hellen Erscheinungsbild
 private val TermBg = Color(0xFF0F1115)
@@ -70,7 +70,7 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val items = step.items!!.associateBy { it.id!! }
     val buckets = step.buckets!!
-    Header("entdecken · kategorien", step, color)
+    Header("Entdecken · Kategorien", step, color)
     Note(when {
         S.bkDone -> "Alles richtig einsortiert."
         S.bkSel != null -> "Jetzt die passende Kategorie antippen."
@@ -93,8 +93,9 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
             else -> p.surface to p.line2
         }
         val sym = when { locked -> "✓ "; wrong -> "✗ "; else -> "" }
-        Box(modifier.background(bg, shape).border(if (sel || locked || wrong) 2.dp else 1.dp, border, shape).padding(horizontal = 12.dp, vertical = 9.dp)) {
-            Text(sym + text, style = sans(15f, FontWeight.Medium, when { locked -> p.ok; wrong -> p.bad; else -> p.ink }))
+        Box(modifier.heightIn(min = 48.dp).background(bg, shape).border(if (sel || locked || wrong) 2.dp else 1.dp, border, shape).padding(horizontal = 14.dp, vertical = 12.dp),
+            contentAlignment = Alignment.CenterStart) {
+            Text(sym + text, style = ui(TS.BODY, FontWeight.Medium, when { locked -> p.ok; wrong -> p.bad; else -> p.ink }))
         }
     }
 
@@ -134,9 +135,9 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
                 .padding(10.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(b.label, style = sans(15f, FontWeight.SemiBold, p.ink))
+            Text(b.label, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
             for (id in inside) Chip(id, inBucket = true, modifier = Modifier.fillMaxWidth())
-            if (inside.isEmpty()) Text(if (target) "hier ablegen" else "leer", style = sans(13f, color = p.muted))
+            if (inside.isEmpty()) Text(if (target) "Hier ablegen" else "Leer", style = ui(TS.FOOTNOTE, color = p.muted))
         }
     }
 
@@ -163,8 +164,8 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
                             .border(2.dp, if (over) color else color.copy(alpha = 0.55f), shape).padding(8.dp) else Modifier),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text("vorrat", style = mono(13f, color = p.muted))
-                    if (pool.isEmpty()) Text("hier ablegen", style = sans(13f, color = p.muted))
+                    Text("Vorrat", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
+                    if (pool.isEmpty()) Text("Hier ablegen", style = ui(TS.FOOTNOTE, color = p.muted))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (id in pool) Chip(id, inBucket = false)
                     }
@@ -180,7 +181,7 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         for (it in whys) {
                             val b = buckets.firstOrNull { b -> b.id == it.bucket }?.label ?: ""
-                            Text(inline("${it.text} → $b: ${it.why}"), style = sans(15f, color = p.ink2))
+                            Text(inline("${it.text} → $b: ${it.why}"), style = ui(TS.BODY, color = p.ink2))
                         }
                     }
                 }
@@ -196,7 +197,7 @@ fun BucketsView(S: SessionModel, step: LessonStep, color: Color) {
 
 @Composable
 private fun TermText(s: String, color: Color = TermInk, w: FontWeight = FontWeight.Normal) =
-    Text(s, style = mono(15f, w, color, lh = 1.45f), softWrap = false)
+    Text(s, style = code(TS.CALLOUT, w, color, lh = 1.45f), softWrap = false)
 
 /** Dunkles Feld mit Monospace-Zeilen, waagerecht scrollbar */
 @Composable
@@ -206,7 +207,7 @@ private fun TermPanel(lang: String?, modifier: Modifier = Modifier, content: @Co
         if (!lang.isNullOrEmpty()) {
             Row(Modifier.fillMaxWidth().padding(top = 6.dp, end = 10.dp)) {
                 Box(Modifier.weight(1f))
-                Text(lang, style = mono(13f, color = TermMuted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
+                Text(lang, style = code(TS.FOOTNOTE, color = TermMuted), modifier = Modifier.semantics { contentDescription = "Sprache $lang" })
             }
         }
         BoxWithConstraints(Modifier.fillMaxWidth()) {
@@ -226,8 +227,8 @@ fun TerminalView(S: SessionModel, step: LessonStep, color: Color) {
     val p = pal
     val prompt = step.prompt ?: "$"
     val turns = step.turns!!
-    Header("entdecken · terminal", step, color)
-    step.intro?.let { Text(inline(it), style = sans(15f, color = p.ink2)) }
+    Header("Entdecken · Terminal", step, color)
+    step.intro?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
     TermPanel(step.lang) {
         for (k in 0 until S.termHistory) {
             val t = turns[k]
@@ -249,10 +250,10 @@ fun TerminalView(S: SessionModel, step: LessonStep, color: Color) {
     if (t != null) {
         Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("aufgabe", style = mono(13f, color = color), modifier = Modifier.weight(1f))
-                if (turns.size > 1) Text("${S.termTurn + 1}/${turns.size}", style = mono(13f, color = p.muted))
+                Text("Aufgabe", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color), modifier = Modifier.weight(1f))
+                if (turns.size > 1) Text("${S.termTurn + 1}/${turns.size}", style = code(TS.FOOTNOTE, color = p.muted))
             }
-            Text(inline(t.task), style = sans(16f, FontWeight.SemiBold, p.ink))
+            Text(inline(t.task), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
             for (cmd in S.termOrder) {
                 val wrong = cmd in S.termWrong
                 val shape = RoundedCornerShape(8.dp)
@@ -262,9 +263,9 @@ fun TerminalView(S: SessionModel, step: LessonStep, color: Color) {
                         .clickable(enabled = !wrong, role = Role.Button) { S.termRun(cmd) }
                         .semantics { contentDescription = "Befehl $cmd"; if (wrong) stateDescription = "falsch, schon ausprobiert" }
                         .horizontalScroll(rememberScrollState())
-                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                        .heightIn(min = 48.dp).padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
-                    Text((if (wrong) "✗ " else "$ ") + cmd, style = mono(15f, FontWeight.Medium, if (wrong) p.muted else p.ink), softWrap = false)
+                    Text((if (wrong) "✗ " else "$ ") + cmd, style = code(TS.BODY, FontWeight.Medium, if (wrong) p.muted else p.ink), softWrap = false)
                 }
             }
         }
@@ -274,14 +275,14 @@ fun TerminalView(S: SessionModel, step: LessonStep, color: Color) {
                 Modifier.fillMaxWidth().background(p.badSoft, RoundedCornerShape(10.dp)).border(1.dp, p.bad, RoundedCornerShape(10.dp)).padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Text("✗ nicht der gesuchte Befehl", style = mono(14f, FontWeight.SemiBold, p.bad))
+                Text("✗ Nicht der gesuchte Befehl", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.bad))
                 TermPanel(null) {
                     Row { TermText("$prompt ", TermPrompt, FontWeight.Medium); TermText(cmd, TermInk, FontWeight.Medium) }
                     val lines = outLines(o.out)
                     if (lines.isEmpty()) TermText("(keine Ausgabe)", TermMuted)
                     for (l in lines) TermText(l, TermInk)
                 }
-                Text(inline(o.why ?: "Hilft hier nicht weiter."), style = sans(15f, color = p.ink2))
+                Text(inline(o.why ?: "Hilft hier nicht weiter."), style = ui(TS.BODY, color = p.ink2))
             }
         }
     }
@@ -299,42 +300,44 @@ fun PacketView(S: SessionModel, step: LessonStep, color: Color) {
     val fields = step.fields!!
     val asks = step.asks!!
     val byId = fields.associateBy { it.id }
-    Header("entdecken · paket zerlegen", step, color)
+    Header("Entdecken · Paket zerlegen", step, color)
     val a = S.pktCurrent(step)
     S.pktLast?.let { k ->
         val last = asks[k]
         InfoPanel(p.okSoft) {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text((if (k in S.pktRevealed) "lösung: " else "✓ richtig: ") + (byId[last.answer]?.label ?: ""), style = mono(14f, FontWeight.SemiBold, p.ok))
-                last.why?.let { Text(inline(it), style = sans(15f, color = p.ink2)) }
+                Text((if (k in S.pktRevealed) "Lösung: " else "✓ Richtig: ") + (byId[last.answer]?.label ?: ""), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
+                last.why?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
             }
         }
     }
     if (a != null) {
         Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row {
-                Text("frage", style = mono(13f, color = color), modifier = Modifier.weight(1f))
-                if (asks.size > 1) Text("${S.pktAsk + 1}/${asks.size}", style = mono(13f, color = p.muted))
+                Text("Frage", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color), modifier = Modifier.weight(1f))
+                if (asks.size > 1) Text("${S.pktAsk + 1}/${asks.size}", style = code(TS.FOOTNOTE, color = p.muted))
             }
-            Text(inline(a.q), style = sans(16f, FontWeight.SemiBold, p.ink))
+            Text(inline(a.q), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
         }
     }
-    step.name?.let { Text(it, style = sans(15f, FontWeight.SemiBold, p.ink2)) }
+    step.name?.let { Text(it, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink2)) }
     val rows = PacketLayout.rows(width, fields)
+    val scale = androidx.compose.ui.platform.LocalDensity.current.fontScale
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val colW = maxWidth / width
         Column {
             step.unit?.let { unit ->
-                Box(Modifier.fillMaxWidth().height(20.dp).semantics { contentDescription = "Skala 0 bis ${width - 1} $unit" }) {
+                Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).semantics { contentDescription = "Skala 0 bis ${width - 1} $unit" }) {
                     for (t in PacketLayout.ticks(width)) {
-                        Text("$t", style = mono(12f, color = p.muted), textAlign = TextAlign.Center,
+                        Text("$t", style = code(TS.FOOTNOTE, color = p.muted), textAlign = TextAlign.Center, softWrap = false,
                             modifier = Modifier.offset(x = colW * t + colW / 2 - 14.dp).width(28.dp))
                     }
                 }
             }
             for (row in rows) {
                 val rowsHigh = row.maxOf { it.rows }
-                Row(Modifier.fillMaxWidth().height(58.dp * rowsHigh)) {
+                // Zeilenhöhe wächst mit der Schriftgröße, damit Kürzel und Wert nicht abgeschnitten werden
+                Row(Modifier.fillMaxWidth().height(58.dp * rowsHigh * maxOf(1f, scale * 0.85f))) {
                     for (c in row) {
                         val f = c.field
                         val shown = S.pktLabelShown(step, f.id)
@@ -348,8 +351,8 @@ fun PacketView(S: SessionModel, step: LessonStep, color: Color) {
                             else -> p.surface to p.line2
                         }
                         val cellW = colW * c.cols
-                        // bei 13 sp passen etwa 8 dp je Zeichen; zu schmal für das Kürzel: nur die ersten Zeichen
-                        val fit = ((cellW.value - 6f) / 8f).toInt().coerceAtLeast(1)
+                        // bei 13 sp passen etwa 8 dp je Zeichen (mal Schriftgröße); zu schmal für das Kürzel: nur die ersten Zeichen
+                        val fit = ((cellW.value - 6f) / (8f * scale)).toInt().coerceAtLeast(1)
                         val label = if (!shown) "" else if (f.label.length <= fit) f.label else PacketLayout.abbr(f.label).take(fit)
                         val sym = if (wrong) "✗ " else if (right) "✓ " else ""
                         val unitTxt = step.unit?.let { ", ${f.span} $it" } ?: ""
@@ -364,9 +367,9 @@ fun PacketView(S: SessionModel, step: LessonStep, color: Color) {
                                 .padding(horizontal = 3.dp, vertical = 3.dp),
                             verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally,
                         ) {
-                            if (sym.isNotEmpty() || label.isNotEmpty()) Text(sym + label, style = sans(13f, FontWeight.Medium, when { wrong -> p.bad; right -> p.ok; else -> p.ink2 }, lh = 1.2f),
+                            if (sym.isNotEmpty() || label.isNotEmpty()) Text(sym + label, style = ui(TS.FOOTNOTE, FontWeight.Medium, when { wrong -> p.bad; right -> p.ok; else -> p.ink2 }, lh = 1.2f),
                                 maxLines = 1, softWrap = false, overflow = TextOverflow.Clip, textAlign = TextAlign.Center)
-                            f.value?.let { Text(it, style = mono(13f, FontWeight.SemiBold, p.ink, lh = 1.2f), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
+                            f.value?.let { Text(it, style = code(TS.FOOTNOTE, FontWeight.SemiBold, p.ink, lh = 1.2f), maxLines = 1, softWrap = false, overflow = TextOverflow.Clip) }
                         }
                     }
                     val used = row.sumOf { it.cols }
@@ -384,9 +387,9 @@ fun PacketView(S: SessionModel, step: LessonStep, color: Color) {
             val f = byId.getValue(id)
             InfoPanel {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(f.label + (step.unit?.let { " · ${f.span} $it" } ?: ""), style = mono(15f, FontWeight.SemiBold, p.ink))
-                    f.value?.let { Text("Wert: $it", style = mono(15f, color = p.ink2)) }
-                    f.note?.let { Text(inline(it), style = sans(15f, color = p.ink2)) }
+                    Text(f.label + (step.unit?.let { " · ${f.span} $it" } ?: ""), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+                    f.value?.let { Text("Wert: $it", style = code(TS.BODY, color = p.ink2)) }
+                    f.note?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
                 }
             }
         } ?: Note("Tippe ein Feld an, um mehr darüber zu lesen.")
@@ -408,9 +411,9 @@ fun SimView(S: SessionModel, step: LessonStep, color: Color) {
     val ask = step.ask!!
     val i = S.simIdx
     fun withUnit(v: String) = v + (c.unit?.let { " $it" } ?: "")
-    Header("entdecken · simulation", step, color)
+    Header("Entdecken · Simulation", step, color)
     Row(verticalAlignment = Alignment.Bottom) {
-        Text(c.label, style = sans(15f, FontWeight.Medium, p.ink2), modifier = Modifier.weight(1f))
+        Text(c.label, style = ui(TS.BODY, FontWeight.Medium, p.ink2), modifier = Modifier.weight(1f))
         Text(withUnit(values[i]), style = mono(26f, FontWeight.Medium, p.ink, lh = 1.2f),
             modifier = Modifier.semantics { contentDescription = "${c.label}: ${withUnit(values[i])}" })
     }
@@ -424,13 +427,13 @@ fun SimView(S: SessionModel, step: LessonStep, color: Color) {
         )
         SmallBtn("+", "${c.label} größer", i < n - 1) { S.simNudge(1) }
     }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 44.dp)) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 56.dp)) {
         if (n <= 6) values.forEachIndexed { k, v ->
-            Text(v, style = mono(13f, if (k == i) FontWeight.SemiBold else FontWeight.Normal, if (k == i) p.ink else p.muted),
+            Text(v, style = code(TS.FOOTNOTE, if (k == i) FontWeight.SemiBold else FontWeight.Normal, if (k == i) p.ink else p.muted),
                 textAlign = when (k) { 0 -> TextAlign.Start; n - 1 -> TextAlign.End; else -> TextAlign.Center }, modifier = Modifier.weight(1f))
         } else {
-            Text(values.first(), style = mono(13f, color = p.muted), modifier = Modifier.weight(1f))
-            Text(values.last(), style = mono(13f, color = p.muted))
+            Text(values.first(), style = code(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+            Text(values.last(), style = code(TS.FOOTNOTE, color = p.muted))
         }
     }
     val reduce = reduceMotion()
@@ -440,8 +443,8 @@ fun SimView(S: SessionModel, step: LessonStep, color: Color) {
             val txt = SimFmt.text(step, i, m.id) + (m.unit?.let { " $it" } ?: "")
             Column(Modifier.semantics(mergeDescendants = true) { contentDescription = "${m.label}: $txt" }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(m.label, style = sans(16f, color = p.ink2), modifier = Modifier.weight(1f))
-                    Text(txt, style = mono(16f, FontWeight.SemiBold, p.ink))
+                    Text(m.label, style = ui(TS.BODY, color = p.ink2), modifier = Modifier.weight(1f))
+                    Text(txt, style = code(TS.BODY, FontWeight.SemiBold, p.ink))
                 }
                 SimFmt.bar(step, i, m)?.let { frac ->
                     val anim by animateFloatAsState(frac.toFloat(), if (reduce) snap() else tween(300), label = "bar-${m.id}")
@@ -452,10 +455,10 @@ fun SimView(S: SessionModel, step: LessonStep, color: Color) {
             }
         }
     }
-    step.states!![i].text?.let { InfoPanel { Text(inline(it), style = sans(15f, color = p.ink2)) } }
-    Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(10.dp)).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("frage", style = mono(13f, color = color))
-        Text(inline(ask.q ?: ""), style = sans(16f, FontWeight.SemiBold, p.ink))
+    step.states!![i].text?.let { InfoPanel { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) } }
+    Column(Modifier.fillMaxWidth().background(p.sunk, RoundedCornerShape(12.dp)).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("Frage", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color))
+        Text(inline(ask.q ?: ""), style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
         val opts = ask.options
         if (opts != null) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -466,25 +469,26 @@ fun SimView(S: SessionModel, step: LessonStep, color: Color) {
                     val pill = RoundedCornerShape(99.dp)
                     val (bg, border) = when { right -> p.okSoft to p.ok; wrong -> p.badSoft to p.bad; sel -> color.copy(alpha = 0.14f) to color; else -> p.surface to p.line2 }
                     Box(
-                        Modifier.background(bg, pill).border(if (sel || right) 2.dp else 1.dp, border, pill)
+                        Modifier.heightIn(min = 48.dp).background(bg, pill).border(if (sel || right) 2.dp else 1.dp, border, pill)
                             .clickable(enabled = !S.simDone, role = Role.Button) { S.simSelect(o) }
                             .semantics {
                                 contentDescription = "Antwort $o"; selected = sel
                                 stateDescription = when { right -> "richtig"; wrong -> "falsch"; sel -> "ausgewählt"; else -> "" }
                             }
-                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
-                        Text(o + (if (right) " ✓" else if (wrong) " ✗" else ""), style = sans(15f, FontWeight.Medium, when { right -> p.ok; wrong -> p.bad; else -> p.ink }))
+                        Text(o + (if (right) " ✓" else if (wrong) " ✗" else ""), style = ui(TS.BODY, FontWeight.Medium, when { right -> p.ok; wrong -> p.bad; else -> p.ink }))
                     }
                 }
             }
-        } else if (!S.simDone) Text("Stell den Regler auf die richtige Stelle und tipp „Prüfen“.", style = sans(14f, color = p.muted))
+        } else if (!S.simDone) Text("Stell den Regler auf die richtige Stelle und tipp „Prüfen“.", style = ui(TS.CALLOUT, color = p.muted))
         when {
             S.simDone -> {
-                Text(if (S.revealed) "Lösung: " + (ask.answer ?: withUnit(ask.pick!!.first())) else "✓ richtig", style = mono(14f, FontWeight.SemiBold, p.ok))
-                ask.why?.let { Text(inline(it), style = sans(15f, color = p.ink2)) }
+                Text(if (S.revealed) "Lösung: " + (ask.answer ?: withUnit(ask.pick!!.first())) else "✓ Richtig", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
+                ask.why?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
             }
-            S.simOk == false -> Text("✗ Noch nicht – probier den Regler aus.", style = sans(15f, color = p.bad))
+            S.simOk == false -> Text("✗ Noch nicht – probier den Regler aus.", style = ui(TS.BODY, color = p.bad))
         }
     }
     if (S.simDone) Explain(step.explain ?: "", S.explainTitle08())

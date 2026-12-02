@@ -4,6 +4,21 @@ Alle nennenswerten Änderungen an der Android-App. Format nach [Keep a Changelog
 
 Der `versionName` folgt dem Funktionsstand von iOS und Web, weil `minApp` in den Inhalten für alle gilt: Android 0.4.0 stellt dasselbe dar wie iOS und Web 0.4.0. Reine Android-Korrekturen erhöhen die Patch-Version. Inhalte haben eigene Versionen und stehen nicht hier.
 
+## [0.8.2] – 2026-11-30
+
+### Geändert
+- Lesbarkeit wie in iOS (packetloss-app #14): größere Schrift, ruhigere Seiten, gleiche Optik auf allen Plattformen.
+  - Schriftskala in `Theme.kt` (`TS`, `ui(…)`, `code(…)`): 30/22/17/17/15/13 sp, Mono je Stufe etwas kleiner. Alles in sp, wächst also mit der System-Schriftgröße; nichts Lesbares unter 13 sp. Zeichnungen mit fester Geometrie (Netzplan, Git-Graph, Achsen) nutzen `diagram(…)` mit fester Größe.
+  - `faint` nur noch für Dekoration, Text mindestens `muted`.
+  - Überschriften in Normalschreibung und Sans statt Mono-Kleinschrift, keine Linien mehr unter Überschriften, mehr Abstand. Tippflächen mindestens 48 dp (Knöpfe, Links, Chips, Pfeile, Schließen).
+  - Heute: Titel mit einer Überblickszeile, Karte „Als Nächstes“ mit einem Hauptknopf, darunter „Dein Tag“ als Git-Graph mit höheren Zeilen (wachsen mit der Schrift). Ab der vierten offenen Wiederholung eines Branches fasst eine Zeile den Rest zusammen. Debug-Zeile und Käfer-Menü nur im Demo-Modus.
+  - Gedächtnis: drei Kennzahlen (fällig, in Wiederholung, sicher gelernt), kleineres Aktivitätsraster, Konzepte je Abschnitt eingeklappt mit Anzahl und fälligen. Jede Zeile zeigt Titel, Fälligkeit und Balken; Stufe und Übungen nach Antippen. Kurve und Erklärung hinter „Wie funktioniert das?“.
+  - Kurse, Abschnitt, Einstellungen, Lektionen und alle Schritttypen (auch 0.7/0.8) auf derselben Skala in Normalschreibung. Die Rückmeldung nach dem Prüfen zeigt den richtigen Antworttext in Sans und wiederholt die gewählte Option nicht.
+  - Große Schrift: Kopfzeile bricht in zwei Zeilen um, Kennzahlen stehen untereinander, die Tabbar zeigt nur Symbole, wenn eine Beschriftung nicht mehr passt.
+  - Einstellungen: „Debug“ nur im Demo-Modus.
+- Tests an die neuen Texte angepasst. Neu: `ScreenshotTest` (Robolectric) fotografiert Heute, Kurse, Abschnitt, Gedächtnis, Einstellungen und eine Lektion hell, dunkel und mit 200 % Schrift, nur mit `PACKETLOSS_SHOTS=<Ordner>`.
+- versionName 0.8.2, versionCode 7.
+
 ## [0.8.1] – 2026-11-30
 
 ### Hinzugefügt

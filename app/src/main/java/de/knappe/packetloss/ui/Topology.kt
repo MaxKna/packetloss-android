@@ -66,12 +66,12 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
     val answered = S.askPick != null
     val focus = node(S.focusNode)
 
-    Tag2("entdecken · netzplan", color)
+    Tag2("Entdecken · Netzplan", color)
     step.title?.let { H2(it) }
     step.lead?.let { Lead(it) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (asking) "frage" else "tippe die geräte an", style = mono(12f, color = p.muted), modifier = Modifier.weight(1f))
-        Text("$seenN/$need erkundet", style = mono(12f, color = p.muted))
+        Text(if (asking) "Frage" else "Tippe die Geräte an", style = ui(TS.FOOTNOTE, color = p.muted), modifier = Modifier.weight(1f))
+        Text("$seenN/$need erkundet", style = code(TS.FOOTNOTE, color = p.muted))
     }
     NetPlan(step, color, enabled = { !answered }, onTap = { S.tapNode(it, step) }) { n ->
         val isFocus = S.focusNode == n.id
@@ -98,8 +98,8 @@ fun TopologyView(S: SessionModel, step: LessonStep, color: Color) {
         InfoPanel {
             DeviceGlyph(focus.kind, Modifier.size(54.dp, 36.dp), accent = color)
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(focus.label, style = sans(15f, FontWeight.SemiBold, p.ink))
-                Text(inline(focus.info), style = sans(14f, color = p.ink2))
+                Text(focus.label, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+                Text(inline(focus.info), style = ui(TS.BODY, color = p.ink2))
             }
         }
     }
@@ -126,6 +126,9 @@ fun NetPlan(
     val nodes = step.nodes ?: emptyList()
     fun node(id: String?) = nodes.firstOrNull { it.id == id }
     val tm = rememberTextMeasurer()
+    // Beschriftungen im Plan haben feste Geometrie und wachsen nicht mit der Schriftgröße
+    val linkLabel = diagram(10f, color = p.muted)
+    val nodeLabel = diagram(10.5f, FontWeight.Medium, p.ink2)
     val shape = RoundedCornerShape(12.dp)
     BoxWithConstraints(Modifier.fillMaxWidth().height(HEIGHT.dp).clip(shape).background(p.surface).border(1.dp, p.line, shape)) {
         val w = maxWidth.value
@@ -143,7 +146,7 @@ fun NetPlan(
                     if (l.style == "wifi") PathEffect.dashPathEffect(floatArrayOf(4 * u, 4 * u)) else null)
                 l.label?.let { label ->
                     val mid = Offset((pa.x + pb.x) / 2, (pa.y + pb.y) / 2)
-                    val t = tm.measure(label, mono(9.5f, color = p.muted, lh = 1f))
+                    val t = tm.measure(label, linkLabel)
                     val tw = t.size.width + 6 * u
                     drawRoundRect(p.surface, Offset(mid.x - tw / 2, mid.y - 7.5f * u), Size(tw, 15 * u), CornerRadius(3 * u))
                     drawText(t, topLeft = Offset(mid.x - t.size.width / 2f, mid.y - t.size.height / 2f))
@@ -166,7 +169,7 @@ fun NetPlan(
                     DeviceGlyph(n.kind, Modifier.size(54.dp, 38.dp)
                         .background(lk.bg, gShape)
                         .border(if (lk.thick) 2.dp else 1.dp, lk.ring, gShape).padding(4.dp), accent = color)
-                    Text(n.label, style = mono(9.5f, FontWeight.Medium, p.ink2, lh = 1.2f), maxLines = 1,
+                    Text(n.label, style = nodeLabel, maxLines = 1,
                         modifier = Modifier.background(p.surface, RoundedCornerShape(3.dp)).padding(horizontal = 3.dp))
                 }
             }
@@ -193,7 +196,7 @@ fun NetPlan(
 
 @Composable
 fun InfoPanel(bg: Color = pal.sunk, content: @Composable () -> Unit) {
-    Row(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(10.dp)).padding(14.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
+    Row(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(12.dp)).padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) { content() }
 }
 
 @Composable
@@ -205,17 +208,17 @@ private fun AskPanel(S: SessionModel, ask: StepAsk, label: (String) -> String, c
         val ok = pick == ask.answer
         InfoPanel(if (ok) p.okSoft else p.badSoft) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(if (ok) "✓ richtig" else "✗ nicht ganz · gemeint ist ${label(ask.answer ?: "")}", style = mono(13f, FontWeight.SemiBold, if (ok) p.ok else p.bad))
-                ask.explain?.let { Text(inline(it), style = sans(14f, color = p.ink2)) }
+                Text(if (ok) "✓ Richtig" else "✗ Nicht ganz · gemeint ist ${label(ask.answer ?: "")}", style = ui(TS.HEADLINE, FontWeight.SemiBold, if (ok) p.ok else p.bad))
+                ask.explain?.let { Text(inline(it), style = ui(TS.BODY, color = p.ink2)) }
             }
         }
         return
     }
     InfoPanel {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("frage", style = mono(12f, color = color))
-            Text(ask.prompt, style = sans(16f, FontWeight.SemiBold, p.ink))
-            Text("Tippe das Gerät im Plan an.", style = sans(13f, color = p.muted))
+            Text("Frage", style = ui(TS.FOOTNOTE, FontWeight.SemiBold, color))
+            Text(ask.prompt, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
+            Text("Tippe das Gerät im Plan an.", style = ui(TS.CALLOUT, color = p.muted))
         }
     }
 }

@@ -68,16 +68,15 @@ class UiSmokeTest {
         val C = content()
         val E = Engine(C, MemoryStore(), { local(2026, 11, 29, 9) }, { ZONE })
         mount(E)
-        rule.onNodeWithText("heute · git log --graph").assertIsDisplayed()
-        rule.onNodeWithText("Nichts fällig").assertIsDisplayed()
+        rule.onNodeWithText("Starte einen Abschnitt im Tab Kurse.").assertIsDisplayed()
         click("Kurse")
         rule.onNodeWithText("Lernpfade").assertIsDisplayed()
         val P = E.paths.first()
         rule.onNodeWithContentDescription("Lernpfad ${P.name} öffnen").performClick(); rule.waitForIdle()
-        rule.onNodeWithText("pfad/${P.id}").assertIsDisplayed()
+        rule.onNodeWithText("Abschnitte").performScrollTo().assertIsDisplayed()
         val sid = P.sections.first { C.section(it).firstPlayable != null }
         click(C.section(sid).name)
-        rule.onNodeWithText("voraussetzungen").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Voraussetzungen").performScrollTo().assertIsDisplayed()
         click("Von vorn beginnen")
         val S = E.session
         assertNotNull(S)
@@ -102,15 +101,19 @@ class UiSmokeTest {
             click(next!!)
         }
         assertTrue(S.atEnd)
-        rule.onNodeWithText("lektion abgeschlossen").assertIsDisplayed()
+        rule.onNodeWithText("Lektion abgeschlossen").assertIsDisplayed()
         click("Zum Pfad")
         assertNull(E.session)
         click("Heute")
-        rule.onNodeWithText("laufend").assertIsDisplayed()
+        rule.onNodeWithText("Als Nächstes").assertIsDisplayed()
+        rule.onNodeWithText("Laufende Abschnitte").performScrollTo().assertIsDisplayed()
         click("Gedächtnis")
-        rule.onNodeWithText("konzepte in der wiederholung", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("In Wiederholung").assertIsDisplayed()
         click("Einstellungen")
-        rule.onNodeWithText("sicherung").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Sicherung").performScrollTo().assertIsDisplayed()
+        // Debug-Elemente nur im Demo-Modus
+        assertTrue(rule.onAllNodesWithText("Tag vorspulen").fetchSemanticsNodes().isEmpty())
+        click("Demo-Modus")
         click("Tag vorspulen")
         assertEquals(1, E.day)
     }
@@ -159,7 +162,7 @@ class UiSmokeTest {
             rule.waitForIdle()
             val S = E.session!!
             while (!S.atEnd) { rule.runOnIdle { S.select(0); S.cpAnswer(false) }; rule.waitForIdle() }
-            rule.onNodeWithText("einstufung abgeschlossen").assertIsDisplayed()
+            rule.onNodeWithText("Einstufung abgeschlossen").assertIsDisplayed()
         }
         rule.runOnIdle {
             E.endSession()
@@ -169,7 +172,7 @@ class UiSmokeTest {
             E.startSession(SessionKind.REVIEW)
         }
         rule.waitForIdle()
-        rule.onNodeWithText("wiederholung ·", substring = true).assertIsDisplayed()
+        rule.onNodeWithText("Wiederholung ·", substring = true).assertIsDisplayed()
     }
 
     @Test fun neueSchritteUeberDieBedienung() {
@@ -183,7 +186,7 @@ class UiSmokeTest {
         rule.waitForIdle()
         val S = E.session!!
         // sort: erst falsch prüfen (Hinweis), dann lösen
-        rule.onNodeWithText("entdecken · reihenfolge").assertIsDisplayed()
+        rule.onNodeWithText("Entdecken · Reihenfolge").assertIsDisplayed()
         click("Prüfen")
         rule.onNodeWithText("noch nicht an der richtigen Stelle", substring = true).performScrollTo().assertIsDisplayed()
         click(S.sortOrder.let { o -> mapOf("s1" to "SYN", "s2" to "SYN-ACK", "s3" to "ACK")[o[1]]!! })
@@ -192,7 +195,7 @@ class UiSmokeTest {
         rule.onNodeWithText("Erst danach fließen Daten.").performScrollTo().assertIsDisplayed()
         click("Weiter")
         // match über die Bedienung
-        rule.onNodeWithText("entdecken · zuordnen").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Entdecken · Zuordnen").performScrollTo().assertIsDisplayed()
         for ((l, r) in listOf("https" to "443", "DNS" to "53", "ssh" to "22")) { click(l); click(r) }
         click("Prüfen")
         assertTrue(S.matchDone)
@@ -208,7 +211,7 @@ class UiSmokeTest {
         assertTrue(S.exploreReady)
         click("Weiter")
         // trace: zwei Stationen, Frage, Ende
-        rule.onNodeWithText("station 1/4").performScrollTo().assertIsDisplayed()
+        rule.onNodeWithText("Station 1/4").performScrollTo().assertIsDisplayed()
         click("Nächster Schritt"); click("Nächster Schritt")
         rule.onNodeWithText("Wohin als Nächstes?").performScrollTo().assertIsDisplayed()
         rule.onNodeWithContentDescription("PC").performScrollTo().performClick(); rule.waitForIdle()
@@ -218,7 +221,7 @@ class UiSmokeTest {
         rule.onNodeWithText("Auf dem Rückweg dieselbe Strecke.").performScrollTo().assertIsDisplayed()
         click("Weiter")
         assertTrue(S.atEnd)
-        rule.onNodeWithText("lektion abgeschlossen").assertIsDisplayed()
+        rule.onNodeWithText("Lektion abgeschlossen").assertIsDisplayed()
     }
 
     /** Beispielpaket, Lektion 3: die sechs 0.7-Schritte */
@@ -241,7 +244,7 @@ class UiSmokeTest {
     @Test fun schritte07UeberDieBedienung() {
         val (_, S) = sampleLesson07(dark = false)
         // fill: eine falsch, prüfen, nochmal falsch, Lösung zeigen
-        shown("entdecken · code-lücke")
+        shown("Entdecken · Code-Lücke")
         shown("Erst alle Lücken füllen")
         desc("Kachel <="); desc("Kachel n + 1")
         click("Prüfen")
@@ -251,7 +254,7 @@ class UiSmokeTest {
         shown("Ohne Abbruch ruft sich fak")
         click("Weiter")
         // bugline
-        shown("entdecken · fehler finden")
+        shown("Entdecken · Fehler finden")
         desc("Zeile 1: summe = 0"); click("Prüfen")
         shown("Mit 0 anzufangen")
         desc("Zeile 2: for i in range(1, len(werte)):"); click("Prüfen")
@@ -259,7 +262,7 @@ class UiSmokeTest {
         shown("range(1, …) beginnt")
         click("Weiter")
         // stepper
-        shown("schritt 1/4")
+        shown("Schritt 1/4")
         click("Nächster Schritt"); click("Nächster Schritt")
         shown("Welchen Wert hat summe jetzt?")
         shown("Erst den Wert wählen")
@@ -269,18 +272,18 @@ class UiSmokeTest {
         click("Nächster Schritt")
         desc("summe = 10")
         shown("8 + 2 = 10")
-        click("Zurück"); shown("schritt 3/4"); click("Nächster Schritt")
+        click("Zurück"); shown("Schritt 3/4"); click("Nächster Schritt")
         click("Weiter")
         // gitgraph
-        shown("entdecken · git-graph")
-        shown("$ git merge feature")
+        shown("Entdecken · Git-Graph")
+        exists("$ git merge feature")
         click("Option ${S.gitOrder.indexOf("o2") + 1}"); click("Prüfen")
         shown("So sähe ein Rebase")
         click("Option ${S.gitOrder.indexOf("o1") + 1}"); click("Prüfen")
         shown("Der Merge-Commit M")
         click("Weiter")
         // sequence
-        shown("entdecken · ablaufdiagramm")
+        shown("Entdecken · Ablaufdiagramm")
         desc("Finished, Server an Browser")
         desc("ServerHello + Zertifikat, Server an Browser")
         desc("Schlüsselaustausch + Finished, Browser an Server")
@@ -293,7 +296,7 @@ class UiSmokeTest {
         shown("Erst wenn beide Seiten Finished")
         click("Weiter")
         // estimate
-        shown("entdecken · schätzen")
+        shown("Entdecken · Schätzen")
         shown("1.000 Vergleiche")
         click("Prüfen")
         shown("Zu hoch")
@@ -325,7 +328,7 @@ class UiSmokeTest {
             if (S.current is Step.Stepper) {
                 shown("Lösung: summe = 8")
                 click("Nächster Schritt"); desc("summe = 10")
-            } else shown("lösung")
+            } else shown("Lösung gezeigt")
             click("Weiter")
         }
         assertTrue(S.current is Step.Q)
@@ -354,7 +357,7 @@ class UiSmokeTest {
     @Test fun schritte08UeberDieBedienung() {
         val S = sampleLesson08(dark = false)
         // buckets: Router falsch, Rest richtig, prüfen, dann korrigieren
-        shown("entdecken · kategorien")
+        shown("Entdecken · Kategorien")
         shown("Erst alles einsortieren")
         val target = mapOf("mac" to "Schicht 2", "switch" to "Schicht 2", "ip" to "Schicht 3", "router" to "Schicht 2", "ttl" to "Schicht 3", "port" to "Schicht 4")
         val text = mapOf("mac" to "MAC-Adresse", "switch" to "Switch", "ip" to "IP-Adresse", "router" to "Router", "ttl" to "TTL", "port" to "Portnummer")
@@ -372,7 +375,7 @@ class UiSmokeTest {
         shown("Schicht 2 bringt Rahmen")
         click("Weiter")
         // terminal: erst ein falscher Befehl mit Ausgabe, dann die richtigen
-        shown("entdecken · terminal")
+        shown("Entdecken · Terminal")
         shown("Bekommt der Name überhaupt eine Adresse?")
         desc("Befehl ip -br addr")
         exists("198.51.100.20/24")
@@ -384,7 +387,7 @@ class UiSmokeTest {
         shown("Schicht für Schicht")
         click("Weiter")
         // packet: falsch, dann die drei Fragen
-        shown("entdecken · paket zerlegen")
+        shown("Entdecken · Paket zerlegen")
         shown("Welches Feld verhindert")
         desc("Feld Protokoll, Wert 6, 8 Bit")
         shown("Das ist Protokoll.")
@@ -395,7 +398,7 @@ class UiSmokeTest {
         shown("Router lesen nur den Kopf")
         click("Weiter")
         // sim: Regler auf 1 % per +, erst zu wenig
-        shown("entdecken · simulation")
+        shown("Entdecken · Simulation")
         rule.onNodeWithContentDescription("Durchsatz: 95 Mbit/s").performScrollTo().assertIsDisplayed()
         desc("Paketverlust größer")
         rule.onNodeWithContentDescription("Durchsatz: 71 Mbit/s").performScrollTo().assertIsDisplayed()

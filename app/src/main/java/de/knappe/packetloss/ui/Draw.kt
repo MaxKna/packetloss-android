@@ -72,7 +72,7 @@ fun DrawScope.drawOps(ops: List<Op>, vw: Float, vh: Float, tm: TextMeasurer?) {
             is Op.Txt -> if (tm != null) {
                 // Text in Pixeln messen und zurückskaliert zeichnen, damit er scharf bleibt
                 val px = op.size * s
-                val layout = tm.measure(op.t, mono(px / density / fontScale, op.weight, op.color, lh = 1f))
+                val layout = tm.measure(op.t, monoRaw(px / density / fontScale, op.weight, op.color))
                 withTransform({ scale(1 / s, 1 / s, Offset.Zero) }) {
                     drawText(layout, topLeft = Offset(op.x * s - layout.size.width / 2f, op.y * s - layout.size.height / 2f))
                 }

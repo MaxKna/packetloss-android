@@ -2,7 +2,7 @@
 
 Android-App (Kotlin, Jetpack Compose) der Lern-App **Packet Loss**. Gegenstück zur iOS-App in [MaxKna/packetloss-app](https://github.com/MaxKna/packetloss-app) und zur Webversion in [MaxKna/packetloss-web](https://github.com/MaxKna/packetloss-web): dieselben Inhalte, derselbe Scheduler, dieselben Regeln.
 
-Aktueller Stand: versionName **0.5.0** (siehe [Versionen](#versionen)), **nur lokal**, ohne Sync und ohne Download.
+Aktueller Stand: versionName **0.8.2** (siehe [Versionen](#versionen)), **nur lokal**, ohne Sync und ohne Download.
 
 - Kotlin, Jetpack Compose (Material 3 nur als Unterbau, Optik nach `Theme.swift`: eigene Farben hell/dunkel, IBM Plex Sans und Mono).
 - minSdk 26, target/compileSdk 35, AGP 9.5, Kotlin 2.4, Gradle 9.9 (Wrapper im Repo), JDK 17 oder neuer zum Bauen (getestet mit 21).
@@ -14,6 +14,7 @@ Aktueller Stand: versionName **0.5.0** (siehe [Versionen](#versionen)), **nur lo
 ./gradlew testDebugUnitTest      # JVM-Tests: Scheduler, Engine, Inhalte, Session, Rauchtest der Oberfläche (Robolectric)
 ./gradlew assembleDebug          # → app/build/outputs/apk/debug/app-debug.apk
 ./gradlew lintDebug              # optional
+PACKETLOSS_SHOTS=/tmp/shots ./gradlew testDebugUnitTest --tests '*ScreenshotTest*'   # Screenshots (hell, dunkel, 200 % Schrift)
 ```
 
 `ANDROID_HOME` muss auf ein SDK mit `platforms;android-35` und `build-tools;35.0.0` zeigen (oder `local.properties` mit `sdk.dir`).
@@ -117,7 +118,7 @@ Ein Update mit neuer APK behält den Lernstand, solange dieselbe Signatur verwen
 
 ## Versionen
 
-`versionName` folgt der Versionsreihe von iOS und Web (derzeit 0.5.0), weil `minApp` in den Inhalten dagegen geprüft wird: 0.5.0 kann alles darstellen, was iOS und Web 0.5.0 darstellen. `versionCode` zählt pro veröffentlichter APK hoch. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
+`versionName` folgt der Versionsreihe von iOS und Web (derzeit 0.8.2), weil `minApp` in den Inhalten dagegen geprüft wird: 0.5.0 kann alles darstellen, was iOS und Web 0.5.0 darstellen. `versionCode` zählt pro veröffentlichter APK hoch. Änderungen stehen in [CHANGELOG.md](CHANGELOG.md).
 
 Später: Download mit sha256 und Ed25519-Signatur (wie `ContentUpdater.swift`), Sync über einen eigenen Dienst, Release-Signatur.
 

@@ -6,6 +6,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -69,20 +73,21 @@ fun SessionScreen(S: SessionModel) {
     val n = min(S.i + 1, total)
     Column(Modifier.fillMaxSize().background(p.bg).statusBarsPadding()) {
         Column560 {
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Box(Modifier.size(28.dp).clickable(role = Role.Button) { E.endSession() }.semantics { contentDescription = "Session beenden" },
-                    contentAlignment = Alignment.Center) { LineIcon(Icons.close, p.muted, Modifier.size(16.dp)) }
-                Box(Modifier.weight(1f).height(3.dp).background(p.line, RoundedCornerShape(2.dp))) {
-                    Box(Modifier.fillMaxWidth(S.progress.toFloat()).height(3.dp).background(color, RoundedCornerShape(2.dp)))
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Symbol bündig mit dem Seitenrand, Tippfläche 48 dp
+                Box(Modifier.offset(x = (-13).dp).size(48.dp).clickable(role = Role.Button) { E.endSession() }.semantics { contentDescription = "Session beenden" },
+                    contentAlignment = Alignment.Center) { LineIcon(Icons.close, p.muted, Modifier.size(22.dp)) }
+                Box(Modifier.weight(1f).height(4.dp).background(p.line, RoundedCornerShape(2.dp))) {
+                    Box(Modifier.fillMaxWidth(S.progress.toFloat()).height(4.dp).background(color, RoundedCornerShape(2.dp)))
                 }
-                Text(if (S.atEnd) "fertig" else "${Fmt.pad(n)}/${Fmt.pad(total)}", style = mono(12f, color = p.muted))
+                Text(if (S.atEnd) "fertig" else "${Fmt.pad(n)}/${Fmt.pad(total)}", style = code(TS.FOOTNOTE, color = p.muted))
             }
-            if (addon?.brand != null) Box(Modifier.padding(bottom = 6.dp)) { BrandMark(addon, color, 13f) }
+            if (addon?.brand != null) Box(Modifier.padding(bottom = 6.dp)) { BrandMark(addon, color, 15f) }
         }
         key(S.i, S.atEnd) {
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
-                Column560(Modifier.padding(top = 16.dp, bottom = 24.dp), gap = 16) { SessionContent(S, color) }
+                Column560(Modifier.padding(top = 20.dp, bottom = 28.dp), gap = 20) { SessionContent(S, color) }
             }
         }
         Box(Modifier.fillMaxWidth()) {
@@ -134,9 +139,9 @@ private fun ShowcaseTag(S: SessionModel, color: Color) {
     val it = S.showcase.getOrNull(S.i) ?: return
     val sec = E.C.sections[it.section]
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Tag2("rundgang · ${it.label.lowercase()} · ${it.type}", color)
+        Tag2("Rundgang · ${it.label} · ${it.type}", color)
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Box(Modifier.weight(1f)) { Note("beispiel aus ${sec?.name ?: it.section} · lektion ${Fmt.pad(it.lesson + 1)}", mono = true) }
+            Box(Modifier.weight(1f)) { Note("Beispiel aus ${sec?.name ?: it.section} · Lektion ${Fmt.pad(it.lesson + 1)}") }
             Btn(if (S.i + 1 < S.steps.size) "Überspringen" else "Beenden", { S.next() }, s = BtnStyle.Outline, small = true, full = false)
         }
     }
@@ -144,7 +149,7 @@ private fun ShowcaseTag(S: SessionModel, color: Color) {
 
 @Composable
 private fun ShowcaseEnd(S: SessionModel) {
-    H2("Rundgang beendet", 24f)
+    H2("Rundgang beendet")
     Lead("${if (S.steps.size == 1) "Ein Schritttyp" else "${S.steps.size} Schritttypen"} angesehen. Der Lernstand ist unverändert.")
 }
 
@@ -152,7 +157,7 @@ private fun ShowcaseEnd(S: SessionModel) {
 private fun Offer(S: SessionModel) {
     val E = useE()
     val known = E.placeResult(S.section, S.lessonIndex) == "known"
-    Tag2("aus deiner einstufung", pal.muted)
+    Tag2("Aus deiner Einstufung", pal.muted)
     H2(if (known) "Das kennst du schon" else "Einiges davon kennst du schon")
     Lead(if (known) "Laut Einstufung kennst du diese Lektion. Ihre Konzepte sind schon für eine Wiederholung eingeplant. Du kannst sie trotzdem ganz durchgehen oder direkt zu den Abfragen springen."
     else "Du kannst den Teil zum Ausprobieren überspringen und direkt zu den Abfragen gehen. Richtige Antworten starten dann eine Stufe höher.")
@@ -165,7 +170,7 @@ private fun Offer(S: SessionModel) {
 private fun FootC(kind: FootKind = FootKind.PLAIN, content: @Composable ColumnScope.() -> Unit) {
     Foot(kind) {
         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
-            Column(Modifier.widthIn(max = 528.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp), content = content)
+            Column(Modifier.widthIn(max = 528.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp), content = content)
         }
     }
 }
@@ -289,7 +294,7 @@ private fun QuestionFoot(S: SessionModel, st: Step) {
     if (st.isCheck) {
         if (S.ok == true) {
             FootC(FootKind.OK) {
-                Text("✓ richtig · das kennst du schon", style = mono(14f, FontWeight.SemiBold, p.ok))
+                Text("✓ Richtig, das kennst du schon", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ok))
                 if (S.canSkip) {
                     FbText(q.explain + " Du kannst das Entdecken überspringen. Die Abfragen kommen trotzdem, und richtige Antworten starten dann eine Stufe höher.")
                     BtnRow {
@@ -304,7 +309,7 @@ private fun QuestionFoot(S: SessionModel, st: Step) {
             }
         } else {
             FootC(FootKind.INFO) {
-                Text("kein problem", style = mono(14f, FontWeight.SemiBold, p.ink))
+                Text("Kein Problem", style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink))
                 FbText("Genau das baust du in den nächsten Minuten selbst auf. Am Ende kannst du diese Frage beantworten.")
                 Btn("Los geht’s", { S.next() })
             }
@@ -316,19 +321,24 @@ private fun QuestionFoot(S: SessionModel, st: Step) {
     val retry = st is Step.Q && st.retry
     val sched = when {
         !isQ -> null
-        S.lastGraded != null -> "→ nächste abfrage in ${Fmt.days(S.lastGraded!!)}"
-        retry -> "→ sitzt besser · planung bleibt bei morgen"
+        S.lastGraded != null -> "Nächste Abfrage in ${Fmt.days(S.lastGraded!!)}"
+        retry -> "Sitzt besser. Die Planung bleibt bei morgen."
         else -> null
     }
     val why = if (!ok) q.why(S.sel) else null
-    val picked = S.sel?.let { q.options.getOrNull(it) }
     FootC(if (ok) FootKind.OK else FootKind.BAD) {
-        Text(if (ok) "✓ richtig" else "✗ nicht ganz", style = mono(14f, FontWeight.SemiBold, if (ok) p.ok else p.bad))
-        if (!ok) Text(inline("Richtig wäre `${q.rightText}`"), style = sans(14f, color = p.ink2))
-        if (!ok && why != null && picked != null) Text(inline("`$picked`: $why"), style = sans(14f, color = p.ink2))
-        if (q.explain.isNotEmpty()) FbText(q.explain)
-        if (!ok && isQ) Text("→ kommt in dieser session nochmal, in anderer form", style = mono(12f, color = p.muted))
-        if (ok && sched != null) Text(sched, style = mono(12f, color = p.muted))
+        Text(if (ok) "✓ Richtig" else "✗ Nicht ganz", style = ui(TS.HEADLINE, FontWeight.SemiBold, if (ok) p.ok else p.bad))
+        if (!ok) Text(buildAnnotatedString {
+            append("Richtig wäre: ")
+            // Antworttext in Sans, auch bei Code-Optionen: die Rückmeldung soll ruhig lesbar bleiben
+            withStyle(SpanStyle(fontWeight = FontWeight.SemiBold, color = p.ink)) { append(q.rightText) }
+        }, style = ui(TS.BODY, color = p.ink2))
+        // Die gewählte Option ist oben schon rot markiert, darum hier nur der Grund
+        if (!ok && why != null) FbText(why)
+        // Nach „Richtig wäre: …“ nicht dieselbe Antwort noch einmal als Erklärung
+        if (q.explain.isNotEmpty() && !(!ok && sameText(q.explain, q.rightText))) FbText(q.explain)
+        if (!ok && isQ) Text("Kommt in dieser Session nochmal, anders gefragt.", style = ui(TS.FOOTNOTE, color = p.muted))
+        if (ok && sched != null) Text(sched, style = ui(TS.FOOTNOTE, color = p.muted))
         Btn("Weiter", { S.next() }, s = if (ok) BtnStyle.Ok else BtnStyle.Bad)
     }
 }
@@ -342,13 +352,13 @@ private fun QuestionBody(S: SessionModel, st: Step, color: Color) {
     val q = S.question(st) ?: return
     val code = E.C.codeFor(q.codeRef)
     when (st) {
-        is Step.Cp -> Tag2("einstufung · frage ${st.i + 1}/${S.steps.size} · lektion ${Fmt.pad((q.lesson ?: 0) + 1)}", p.muted)
-        is Step.Check -> Tag2("einstufung · wird nicht bewertet", p.muted)
-        is Step.Predict -> Tag2("vorhersage", color)
+        is Step.Cp -> Tag2("Einstufung · Frage ${st.i + 1}/${S.steps.size} · Lektion ${Fmt.pad((q.lesson ?: 0) + 1)}", p.muted)
+        is Step.Check -> Tag2("Einstufung · wird nicht bewertet", p.muted)
+        is Step.Predict -> Tag2("Vorhersage", color)
         is Step.Q -> when {
-            st.retry -> Tag2("nochmal · anders gefragt", p.bad)
-            st.review -> Tag2("wiederholung · ${E.C.section(E.C.atom(st.atom).topic).name.lowercase()}", p.warn)
-            else -> Tag2(if (q.kind == "transfer") "abfrage · anwenden" else "abfrage", color)
+            st.retry -> Tag2("Nochmal · anders gefragt", p.bad)
+            st.review -> Tag2("Wiederholung · ${E.C.section(E.C.atom(st.atom).topic).name}", p.warn)
+            else -> Tag2(if (q.kind == "transfer") "Abfrage · anwenden" else "Abfrage", color)
         }
         else -> Unit
     }
@@ -363,7 +373,8 @@ private fun QuestionBody(S: SessionModel, st: Step, color: Color) {
             DeviceGlyph(img, Modifier.height(120.dp).aspectRatio(1.5f), accent = color)
         }
     }
-    H2(q.prompt, if (st.isCheck) 18f else 21f)
+    // Stufe statt freier Größe: in der Einstufungsfrage Zeilentitel, sonst Überschrift
+    if (st.isCheck) Text(q.prompt, style = ui(TS.HEADLINE, FontWeight.SemiBold, p.ink)) else H2(q.prompt)
     if (code != null) CodeBlock(code)
     if (q.type == "fill") Fill(S, q, color) else Options(S, q)
 }
@@ -374,7 +385,7 @@ private fun Options(S: SessionModel, q: Question) {
     val p = pal
     val opts = q.options
     val ans = q.answerIndex
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         for (i in S.perm) {
             val selected = S.sel == i
             val right = S.checked && i == ans
@@ -385,12 +396,12 @@ private fun Options(S: SessionModel, q: Question) {
                 selected -> Triple(p.surface, p.ink, 2)
                 else -> Triple(p.surface, p.line2, 1)
             }
-            val shape = RoundedCornerShape(10.dp)
+            val shape = RoundedCornerShape(12.dp)
             Text(
-                opts[i], style = if (q.mono) mono(14f, color = p.ink) else sans(15f, color = p.ink),
-                modifier = Modifier.fillMaxWidth().background(bg, shape).border(bw.dp, border, shape)
+                opts[i], style = if (q.mono) code(TS.BODY, color = p.ink) else ui(TS.BODY, color = p.ink),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).background(bg, shape).border(bw.dp, border, shape)
                     .clickable(enabled = !S.checked, role = Role.RadioButton) { S.select(i) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
             )
         }
     }
@@ -410,14 +421,14 @@ private fun Fill(S: SessionModel, q: Question, color: Color) {
         append(parts.getOrElse(0) { "" })
         withStyle(SpanStyle(fontFamily = Mono, fontWeight = FontWeight.Medium, color = c, textDecoration = TextDecoration.Underline)) { append(" $blank ") }
         if (parts.size > 1) append(parts[1])
-    }, style = TextStyle(fontFamily = Sans, fontSize = 17.sp, lineHeight = 34.sp, color = p.ink))
+    }, style = ui(TS.BODY, color = p.ink, lh = 2f))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (i in S.perm) {
             val shape = RoundedCornerShape(8.dp)
-            Text(tokens[i], style = mono(14f, color = p.ink),
-                modifier = Modifier.alpha(if (S.sel == i) 0f else 1f).background(p.surface, shape).border(1.dp, p.line2, shape)
+            Text(tokens[i], style = code(TS.CALLOUT, color = p.ink),
+                modifier = Modifier.alpha(if (S.sel == i) 0f else 1f).heightIn(min = 48.dp).background(p.surface, shape).border(1.dp, p.line2, shape)
                     .clickable(enabled = !S.checked && S.sel != i, role = Role.Button) { S.select(i) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp))
         }
     }
 }
@@ -436,10 +447,10 @@ private fun GameHead(target: Int, counter: String) {
     val p = pal
     Row(verticalAlignment = Alignment.Bottom) {
         Text(buildAnnotatedString {
-            withStyle(SpanStyle(color = p.muted, fontSize = 14.sp, fontFamily = Sans)) { append("gesucht ") }
+            withStyle(SpanStyle(color = p.muted, fontSize = TS.BODY.sans.sp, fontFamily = Sans)) { append("Gesucht ") }
             withStyle(SpanStyle(fontFamily = Mono, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = p.ink)) { append("$target") }
         }, modifier = Modifier.weight(1f))
-        Text(counter, style = mono(12f, color = p.muted))
+        Text(counter, style = code(TS.FOOTNOTE, color = p.muted))
     }
 }
 
@@ -453,8 +464,8 @@ private fun PCard(label: String, up: Boolean, hit: Boolean, out: Boolean, hint: 
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick).semantics { contentDescription = aria },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        Text(label, style = mono(18f, FontWeight.Medium, if (hit) p.ok else if (up) p.ink else p.faint))
-        if (hint != null) Text(hint, style = mono(10.5f, color = p.muted))
+        Text(label, style = mono(18f, FontWeight.Medium, if (hit) p.ok else if (up) p.ink else p.muted))
+        if (hint != null) Text(hint, style = code(TS.FOOTNOTE, color = p.muted), maxLines = 1, softWrap = false)
     }
 }
 
@@ -477,7 +488,7 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
             val n = S.upUnsorted.size
             val total = S.count
             val t = S.target
-            ExploreHeader("entdecken", step, color)
+            ExploreHeader("Entdecken", step, color)
             GameHead(t, "$n aufgedeckt")
             CardGrid(S.cards.size, cols) { i, m ->
                 val v = S.cards[i]
@@ -494,8 +505,8 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
             val f = S.flips
             val left = if (S.found) 1 else S.hi - S.lo + 1
             val mx = S.maxTries
-            ExploreHeader("entdecken", step, color)
-            GameHead(S.target, "$f versuch${if (f == 1) "" else "e"} · $left möglich")
+            ExploreHeader("Entdecken", step, color)
+            GameHead(S.target, "$f Versuch${if (f == 1) "" else "e"} · $left möglich")
             CardGrid(S.cards.size, cols) { i, m ->
                 val v = S.cards[i]
                 val u = S.upSorted[i]
@@ -523,10 +534,10 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
             val lg = Math.round(Math.log(n + 1.0) / Math.log(2.0))
             val show = S.lastOpDouble
             val million = (1L shl 20) - 1
-            ExploreHeader("entdecken", step, color)
+            ExploreHeader("Entdecken", step, color)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("n =", style = mono(14f, color = p.muted))
+                    Text("n =", style = code(TS.CALLOUT, color = p.muted))
                     Text(Fmt.int(n), style = mono(26f, FontWeight.Medium, p.ink, lh = 1.2f))
                 }
                 DblRow("Gemischt durchsuchen", Fmt.int(n), Fmt.time(n.toDouble()), if (show) "×2" else null, true)
@@ -548,7 +559,7 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
             Note("Genau genommen wird aus n jeweils 2n + 1, damit beim Halbieren immer eine Mitte da ist.")
         }
         else -> {
-            ExploreHeader("benennen", step, color)
+            ExploreHeader("Benennen", step, color)
             Column {
                 Hairline()
                 for (it in step.items ?: emptyList()) {
@@ -558,8 +569,8 @@ private fun ExploreView(S: SessionModel, step: LessonStep, color: Color) {
                             else Text(it.symbol ?: "", style = mono(18f, FontWeight.Medium, color), softWrap = false)
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(it.name ?: "", style = sans(15f, FontWeight.SemiBold, p.ink))
-                            Text(it.desc ?: "", style = sans(14f, color = p.muted))
+                            Text(it.name ?: "", style = ui(TS.BODY, FontWeight.SemiBold, p.ink))
+                            Text(it.desc ?: "", style = ui(TS.BODY, color = p.muted))
                         }
                     }
                     Hairline()
@@ -577,11 +588,11 @@ private fun DblRow(label: String, steps: String, time: String, delta: String?, l
     Row(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(label, style = sans(14f, color = p.muted))
+            Text(label, style = ui(TS.BODY, color = p.muted))
             Text(steps, style = mono(22f, FontWeight.Medium, p.ink, lh = 1.2f))
-            Text("$time im schlimmsten Fall", style = mono(11.5f, color = p.faint))
+            Text("$time im schlimmsten Fall", style = code(TS.FOOTNOTE, color = p.muted))
         }
-        if (delta != null) Text(delta, style = mono(14f, FontWeight.Medium, if (lin) p.bad else p.ok),
+        if (delta != null) Text(delta, style = code(TS.CALLOUT, FontWeight.Medium, if (lin) p.bad else p.ok),
             modifier = Modifier.background(if (lin) p.badSoft else p.okSoft, RoundedCornerShape(6.dp)).padding(horizontal = 8.dp, vertical = 3.dp))
     }
 }
@@ -591,13 +602,13 @@ private fun DblRow(label: String, steps: String, time: String, delta: String?, l
 @Composable
 private fun KPIRow(items: List<Triple<String, String, Boolean>>) {
     val p = pal
-    val shape = RoundedCornerShape(12.dp)
-    Row(Modifier.fillMaxWidth().background(p.surface, shape).border(1.dp, p.line, shape)) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).background(p.surface, shape).border(1.dp, p.line, shape)) {
         items.forEachIndexed { i, (v, l, ok) ->
-            if (i > 0) Box(Modifier.width(1.dp).height(64.dp).background(p.line))
-            Column(Modifier.weight(1f).padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(v, style = mono(22f, FontWeight.Medium, if (ok) p.ok else p.ink, lh = 1.2f), maxLines = 1)
-                Text(l, style = mono(11.5f, color = p.muted), maxLines = 1)
+            if (i > 0) Box(Modifier.width(1.dp).fillMaxHeight().background(p.line))
+            Column(Modifier.weight(1f).padding(14.dp).semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(v, style = code(TS.TITLE, FontWeight.Medium, if (ok) p.ok else p.ink, lh = 1.2f))
+                Text(l, style = ui(TS.FOOTNOTE, color = p.muted))
             }
         }
     }
@@ -617,54 +628,54 @@ private fun Results(S: SessionModel) {
     val next = if (S.kind == SessionKind.LESSON) E.nextLesson(S.section) else null
     val L = next?.let { sec?.lessons?.getOrNull(it) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Tag2(if (S.kind == SessionKind.LESSON) "lektion abgeschlossen" else "wiederholung abgeschlossen", p.tint(E.colorOfSession(S)))
+        Tag2(if (S.kind == SessionKind.LESSON) "Lektion abgeschlossen" else "Wiederholung abgeschlossen", p.tint(E.colorOfSession(S)))
         H2(if (S.kind == SessionKind.LESSON) "${sec?.name ?: ""} · ${Fmt.pad(S.lessonIndex + 1)} ${sec?.lessons?.getOrNull(S.lessonIndex)?.t ?: ""}"
-        else "${ids.size} Konzept${if (ids.size == 1) "" else "e"} wiederholt", 24f)
+        else "${ids.size} Konzept${if (ids.size == 1) "" else "e"} wiederholt")
         Lead(if (okN == ids.size) "Alles beim ersten Versuch richtig." else "$okN von ${ids.size} beim ersten Versuch richtig. Der Rest kommt morgen wieder.", p.muted)
     }
     KPIRow(listOf(
-        Triple("$okN/${ids.size}", "korrekt", true),
-        Triple("+${S.xp}", "xp", false),
-        Triple("${min(x, goal)}/$goal", if (goalHit) "tagesziel ✓" else "tagesziel", x >= goal),
+        Triple("$okN/${ids.size}", "Korrekt", true),
+        Triple("+${S.xp}", "XP", false),
+        Triple("${min(x, goal)}/$goal", if (goalHit) "Tagesziel ✓" else "Tagesziel", x >= goal),
     ))
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Week()
-        val st = mono(12.5f)
+        val st = ui(TS.FOOTNOTE)
         Text(buildAnnotatedString {
-            withStyle(SpanStyle(color = p.muted)) { append("streak ") }
+            withStyle(SpanStyle(color = p.muted)) { append("Streak ") }
             when (S.streakResult) {
                 StreakResult.COUNTED -> {
-                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} ${if (E.state.streak == 1) "tag" else "tage"}") }
+                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} ${if (E.state.streak == 1) "Tag" else "Tage"}") }
                     withStyle(SpanStyle(color = p.muted)) { append(" · heute gezählt") }
                 }
                 StreakResult.ALREADY -> {
-                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} tage") }
+                    withStyle(SpanStyle(color = p.ok, fontWeight = FontWeight.SemiBold)) { append("${E.state.streak} Tage") }
                     withStyle(SpanStyle(color = p.muted)) { append(" · heute schon gezählt") }
                 }
                 else -> {
                     withStyle(SpanStyle(color = p.warn, fontWeight = FontWeight.SemiBold)) { append("offen") }
-                    withStyle(SpanStyle(color = p.muted)) { append(" · noch $left wiederholung${if (left > 1) "en" else ""} fällig, dann zählt der tag") }
+                    withStyle(SpanStyle(color = p.muted)) { append(" · noch $left Wiederholung${if (left > 1) "en" else ""} fällig, dann zählt der Tag") }
                 }
             }
         }, style = st)
     }
     if (ids.isNotEmpty()) {
         Column {
-            Label2("planung · nächste abfrage")
+            Label2("Planung · nächste Abfrage", Modifier.padding(bottom = 4.dp))
             for (id in ids) {
                 val ok = S.first[id] == true
                 val m = E.mem[id]
-                Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(if (ok) "✓" else "✗", style = mono(12f, color = if (ok) p.ok else p.bad), modifier = Modifier.width(16.dp))
-                    Text(E.C.atom(id).title, style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
-                    Text("+${S.firstInt[id] ?: 0} d", style = mono(12f, color = p.ink), maxLines = 1)
-                    Text("s${m?.let { Engine.stage(it) } ?: 1}", style = mono(12f, color = p.faint))
+                Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (ok) "✓" else "✗", style = code(TS.FOOTNOTE, color = if (ok) p.ok else p.bad), modifier = Modifier.width(16.dp))
+                    Text(E.C.atom(id).title, style = ui(TS.BODY, color = p.ink), modifier = Modifier.weight(1f))
+                    Text("+${S.firstInt[id] ?: 0} d", style = code(TS.FOOTNOTE, color = p.ink), maxLines = 1)
+                    Text("s${m?.let { Engine.stage(it) } ?: 1}", style = code(TS.FOOTNOTE, color = p.muted))
                 }
                 Hairline()
             }
         }
     }
-    if (L != null && next != null) Note("als nächstes: ${Fmt.pad(next + 1)} · ${(L.t ?: "").lowercase()} · ${L.k.split(':').firstOrNull() ?: ""}", mono = true)
+    if (L != null && next != null) Note("Als Nächstes: ${Fmt.pad(next + 1)} · ${L.t ?: ""} · ${L.k.split(':').firstOrNull() ?: ""}")
 }
 
 private val DAY_NAMES = mapOf(
@@ -686,7 +697,7 @@ private fun Week() {
                 val shape = RoundedCornerShape(6.dp)
                 Box(Modifier.widthIn(max = 36.dp).fillMaxWidth().let { if (today) it.border(1.dp, p.ink, RoundedCornerShape(8.dp)).padding(2.dp) else it }
                     .aspectRatio(1f).background(if (d in on) p.ok else p.sunk, shape).border(1.dp, if (d in on) p.ok else p.line, shape))
-                Text(DAY_NAMES[date.dayOfWeek] ?: "", style = mono(11f, color = if (today) p.ink else p.faint))
+                Text(DAY_NAMES[date.dayOfWeek] ?: "", style = code(TS.FOOTNOTE, color = if (today) p.ink else p.muted), maxLines = 1, softWrap = false)
             }
         }
     }
@@ -703,20 +714,20 @@ private fun PlacementResults(S: SessionModel) {
     val lessons = sec.lessons
     val saved = lessons.withIndex().sumOf { (i, l) -> if (r.getOrNull(i) == "known") l.min else 0 }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Tag2("einstufung abgeschlossen", p.tint(E.colorOfSession(S)))
-        H2("Dein Einstieg in ${sec.name}", 24f)
+        Tag2("Einstufung abgeschlossen", p.tint(E.colorOfSession(S)))
+        H2("Dein Einstieg in ${sec.name}")
     }
-    KPIRow(listOf(Triple("${c("known")}/${lessons.size}", "lektionen bekannt", true), Triple("$saved min", "lektionszeit gespart", false)))
+    KPIRow(listOf(Triple("${c("known")}/${lessons.size}", "Lektionen bekannt", true), Triple("$saved min", "Lektionszeit gespart", false)))
     Column {
         Hairline()
         lessons.forEachIndexed { i, l ->
-            Row(Modifier.padding(vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(Fmt.pad(i + 1), style = mono(12f, color = p.faint), modifier = Modifier.width(28.dp))
-                Text(l.t ?: "", style = sans(14f, color = p.ink), modifier = Modifier.weight(1f))
+            Row(Modifier.padding(vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(Fmt.pad(i + 1), style = code(TS.FOOTNOTE, color = p.muted), modifier = Modifier.width(28.dp))
+                Text(l.t ?: "", style = ui(TS.BODY, color = p.ink), modifier = Modifier.weight(1f))
                 when (r.getOrNull(i)) {
-                    "known" -> Text("bekannt", style = mono(12f, color = p.ok))
-                    "partial" -> Text("kürzer", style = mono(12f, color = p.warn))
-                    else -> Text("neu", style = mono(12f, color = p.faint))
+                    "known" -> Text("Bekannt", style = ui(TS.FOOTNOTE, color = p.ok))
+                    "partial" -> Text("Kürzer", style = ui(TS.FOOTNOTE, color = p.warn))
+                    else -> Text("Neu", style = ui(TS.FOOTNOTE, color = p.muted))
                 }
             }
             Hairline()
@@ -724,13 +735,19 @@ private fun PlacementResults(S: SessionModel) {
     }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         @Composable fun tip(b: String, t: String) = Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(b, style = mono(11.5f, FontWeight.Medium, p.muted))
-            Text(t, style = sans(14f, color = p.ink))
+            Text(b, style = ui(TS.FOOTNOTE, FontWeight.SemiBold, p.muted))
+            Text(t, style = ui(TS.BODY, color = p.ink))
         }
-        tip("bekannt", "Die Lektion entfällt. Ihre Konzepte steigen auf Stufe 3 ein und kommen in einer Woche als Wiederholung. Sitzen sie dann nicht, fallen sie normal zurück.")
-        if (sec.level.trim().equals("Basic", ignoreCase = true)) tip("kürzer", "In Basic-Abschnitten läuft die Lektion trotzdem ganz durch.")
-        else tip("kürzer", "Den Teil zum Ausprobieren kannst du überspringen. Die Abfragen bleiben.")
-        tip("neu", "Die ganze Lektion, wie gewohnt.")
+        tip("Bekannt", "Die Lektion entfällt. Ihre Konzepte steigen auf Stufe 3 ein und kommen in einer Woche als Wiederholung. Sitzen sie dann nicht, fallen sie normal zurück.")
+        if (sec.level.trim().equals("Basic", ignoreCase = true)) tip("Kürzer", "In Basic-Abschnitten läuft die Lektion trotzdem ganz durch.")
+        else tip("Kürzer", "Den Teil zum Ausprobieren kannst du überspringen. Die Abfragen bleiben.")
+        tip("Neu", "Die ganze Lektion, wie gewohnt.")
     }
 }
 
+
+/** Gleicher Text bis auf Leerraum, Schlusspunkt und Groß-/Kleinschreibung */
+internal fun sameText(a: String, b: String): Boolean {
+    fun norm(x: String) = x.trim().trimEnd('.', '!').lowercase()
+    return norm(a) == norm(b)
+}
